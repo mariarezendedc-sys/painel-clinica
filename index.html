@@ -159,32 +159,20 @@
         </div>
         <h2 class="text-base font-semibold tracking-tight">Painel da Clínica — Acesso Seguro</h2>
         <p id="lock-subtitle" class="text-xs text-[var(--muted-foreground)] leading-relaxed">
-          Escolha seu tipo de acesso. Cada login descriptografa localmente (<strong>AES-256</strong>) apenas os dados autorizados.
+          Digite seu login e senha. O sistema identifica automaticamente seu perfil e exibe apenas os dados autorizados (<strong>AES-256</strong>).
         </p>
-      </div>
-
-      <!-- Access Mode Switcher -->
-      <div class="grid grid-cols-2 rounded-xl border border-[var(--border)] bg-[var(--background)] p-1 text-xs font-medium">
-        <button id="login-mode-team" type="button" onclick="setLoginMode('team')"
-          class="rounded-lg py-2 px-2 text-center transition cursor-pointer">
-          Equipe <span class="hidden sm:inline opacity-75">(Dentista • Recep. • ASB)</span>
-        </button>
-        <button id="login-mode-admin" type="button" onclick="setLoginMode('admin')"
-          class="rounded-lg py-2 px-2 text-center transition cursor-pointer">
-          Administrador
-        </button>
       </div>
 
       <!-- First-time Migration Info (only shown before AUTH_VAULT is created) -->
       <div id="lock-setup-banner" class="hidden rounded-xl border border-sky-500/30 bg-sky-500/10 px-3.5 py-2.5 text-xs text-[var(--foreground)] leading-relaxed">
-        <strong>Primeiro acesso com múltiplos logins:</strong> entre como <strong>Administrador</strong> usando a senha atual do painel para criar os acessos de Dentistas, Recepção e ASB.
+        <strong>Primeiro acesso:</strong> use o login <strong>admin</strong> e a senha atual da clínica para entrar como Administrador e cadastrar os logins da equipe.
       </div>
 
       <form onsubmit="handleUnlockSubmit(event)" class="space-y-3">
         <div id="lock-username-wrap" class="space-y-1">
-          <label for="lock-username" class="block text-[11px] font-medium text-[var(--muted-foreground)]">Usuário</label>
+          <label for="lock-username" class="block text-[11px] font-medium text-[var(--muted-foreground)]">Login</label>
           <input id="lock-username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false"
-            placeholder="Ex.: giovanna, monique, paula"
+            placeholder="Digite seu login"
             class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-3.5 py-2.5 text-sm text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
         </div>
 
@@ -1244,7 +1232,6 @@ let META = {};
 let ADMIN_USERNAME = 'admin';
 let USERS_CONFIG = [];
 let HAS_UNPUBLISHED_CHANGES = false;
-let LOGIN_MODE = 'team'; // 'team' | 'admin'
 let USERS_ROLE_FILTER = 'all';
 
 const SESSION = {
@@ -4882,44 +4869,26 @@ function ensureStandaloneTheme() {
   }
 }
 
-function setLoginMode(mode) {
-  LOGIN_MODE = mode;
-  const isAdmin = mode === 'admin';
+function setupLockScreenUI() {
   const isLegacy = !AUTH_VAULT;
-
-  const btnTeam = document.getElementById('login-mode-team');
-  const btnAdmin = document.getElementById('login-mode-admin');
-  btnTeam.classList.toggle('bg-[var(--primary)]', !isAdmin);
-  btnTeam.classList.toggle('text-[var(--primary-foreground)]', !isAdmin);
-  btnTeam.classList.toggle('text-[var(--muted-foreground)]', isAdmin);
-  btnAdmin.classList.toggle('bg-[var(--primary)]', isAdmin);
-  btnAdmin.classList.toggle('text-[var(--primary-foreground)]', isAdmin);
-  btnAdmin.classList.toggle('text-[var(--muted-foreground)]', !isAdmin);
-
   const setupBanner = document.getElementById('lock-setup-banner');
   if (setupBanner) setupBanner.classList.toggle('hidden', !isLegacy);
 
-  const userWrap = document.getElementById('lock-username-wrap');
   const userInp = document.getElementById('lock-username');
   const pwdInp = document.getElementById('lock-password');
-
-  if (isLegacy && isAdmin) {
-    // Seamless migration: user only needs to type their existing clinic password!
-    userWrap.classList.add('hidden');
-    pwdInp.placeholder = 'Digite a senha atual da clínica';
-  } else {
-    userWrap.classList.remove('hidden');
-    if (isAdmin) {
-      userInp.placeholder = 'admin';
+  if (userInp) {
+    if (isLegacy) {
       if (!userInp.value) userInp.value = 'admin';
-      pwdInp.placeholder = 'Senha do Administrador';
+      userInp.placeholder = 'admin';
     } else {
-      userInp.placeholder = 'Ex.: giovanna, monique, paula';
-      if (userInp.value === 'admin') userInp.value = '';
-      pwdInp.placeholder = 'Sua senha de acesso';
+      userInp.placeholder = 'Digite seu login';
     }
   }
-  document.getElementById('lock-error').classList.add('hidden');
+  if (pwdInp) {
+    pwdInp.placeholder = isLegacy ? 'Digite a senha atual da clínica' : 'Digite sua senha';
+  }
+  const errEl = document.getElementById('lock-error');
+  if (errEl) errEl.classList.add('hidden');
 }
 
 function toggleLockPwdVisibility() {
@@ -4944,13 +4913,14 @@ function lockDashboard() {
   clearAllFiltersSilent();
   document.getElementById('impersonation-banner').classList.add('hidden');
   document.getElementById('unpublished-banner').classList.add('hidden');
+  document.getElementById('lock-username').value = '';
   document.getElementById('lock-password').value = '';
   document.getElementById('lock-error').classList.add('hidden');
   const ls = document.getElementById('lock-screen');
   ls.classList.remove('hidden');
   ls.classList.add('flex');
-  setLoginMode(AUTH_VAULT ? 'team' : 'admin');
-  const focusEl = (!AUTH_VAULT && LOGIN_MODE === 'admin')
+  setupLockScreenUI();
+  const focusEl = (!AUTH_VAULT)
     ? document.getElementById('lock-password')
     : document.getElementById('lock-username');
   if (focusEl) focusEl.focus();
@@ -5131,20 +5101,21 @@ async function handleUnlockSubmit(ev) {
   ev.preventDefault();
   const isLegacy = !AUTH_VAULT;
   const username = document.getElementById('lock-username').value.trim();
+  const normUser = normText(username);
   const pwd = document.getElementById('lock-password').value;
   const remember = document.getElementById('lock-remember').checked;
   const errEl = document.getElementById('lock-error');
   const btn = document.getElementById('btn-unlock');
 
-  if (isLegacy && LOGIN_MODE === 'team') {
-    errEl.textContent = 'Os logins da equipe ainda não foram configurados. Mude para a aba "Administrador" e entre com a senha atual da clínica para cadastrá-los.';
-    errEl.classList.remove('hidden');
-    return;
-  }
   if (!isLegacy && !username) {
-    errEl.textContent = 'Digite seu nome de usuário para continuar.';
+    errEl.textContent = 'Digite seu login para continuar.';
     errEl.classList.remove('hidden');
     document.getElementById('lock-username').focus();
+    return;
+  }
+  if (isLegacy && normUser && normUser !== 'admin') {
+    errEl.textContent = 'Os logins da equipe ainda não foram publicados. Entre com o login "admin" e a senha atual da clínica para cadastrá-los.';
+    errEl.classList.remove('hidden');
     return;
   }
   if (!pwd) {
@@ -5158,11 +5129,11 @@ async function handleUnlockSubmit(ev) {
   btn.disabled = true;
   btn.textContent = 'Verificando e descriptografando...';
   try {
-    await unlockSession(isLegacy ? 'admin' : username, pwd, remember);
+    await unlockSession(isLegacy ? (username || 'admin') : username, pwd, remember);
   } catch {
     errEl.textContent = isLegacy
-      ? 'Senha incorreta. Digite a senha atual da clínica para entrar como Administrador.'
-      : 'Usuário ou senha incorretos. Tente novamente.';
+      ? 'Senha incorreta. Use o login "admin" e a senha atual da clínica.'
+      : 'Login ou senha incorretos. Tente novamente.';
     errEl.classList.remove('hidden');
     document.getElementById('lock-password').select();
   } finally {
@@ -5173,7 +5144,7 @@ async function handleUnlockSubmit(ev) {
 
 async function init() {
   ensureStandaloneTheme();
-  setLoginMode(AUTH_VAULT ? 'team' : 'admin');
+  setupLockScreenUI();
 
   // Auto-unlock saved session (v2 multi-user or legacy v1 password)
   const savedSessRaw = safeStorageGet('clinica_dash_saved_session');
