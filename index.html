@@ -886,8 +886,8 @@
                 <label class="flex items-start gap-2 rounded-lg border border-[var(--border)] bg-[var(--card)] p-2.5 cursor-pointer hover:border-[var(--primary)]">
                   <input type="radio" name="ue-scope-mode" value="blue_white_boleto" onchange="onEditorScopeChange()" class="mt-0.5 accent-[var(--primary)]" />
                   <div>
-                    <div class="font-semibold">Linhas Azuis + Brancas com Boleto</div>
-                    <div class="text-[11px] text-[var(--muted-foreground)]">Ideal para Recepção e ASB (Novas Vendas azuis + recebimentos de boleto em linha branca).</div>
+                    <div class="font-semibold">Azuis, Brancas e Planos (exclui só Amarelas)</div>
+                    <div class="text-[11px] text-[var(--muted-foreground)]">Ideal para Recepção e ASB (inclui linhas azuis, brancas e "Planos", excluindo apenas as linhas amarelas).</div>
                   </div>
                 </label>
                 <label class="flex items-start gap-2 rounded-lg border border-[var(--border)] bg-[var(--card)] p-2.5 cursor-pointer hover:border-[var(--primary)]">
@@ -940,10 +940,10 @@
                   <label class="block text-[11px] font-medium text-[var(--muted-foreground)]">Base de cálculo da comissão</label>
                   <select id="ue-comm-base" onchange="updateUserEditorPreview()"
                     class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-2 text-xs text-[var(--foreground)] cursor-pointer">
-                    <option value="vp">Valor Pago — Caixa efetivamente recebido (evita contar boleto 2x)</option>
+                    <option value="vp">Valor Pago — Caixa efetivamente recebido (evita dupla contagem)</option>
                     <option value="bruto">Valor Bruto — Pago + A Receber (Total do lançamento)</option>
                     <option value="liq">Valor Líquido — Pós-taxas de maquininha</option>
-                    <option value="vf_vp">Valor Fechado (Azuis) + Valor Pago (Boletos/Demais)</option>
+                    <option value="vf_vp">Valor Fechado (Azuis) + Valor Pago (Brancas/Demais)</option>
                   </select>
                 </div>
               </div>
@@ -1161,7 +1161,7 @@ const COMM_BASE_LABELS = {
   vp: 'Valor Pago (Caixa Bruto)',
   bruto: 'Valor Bruto (Pago + A Receber)',
   liq: 'Valor Líquido (Pós-taxas)',
-  vf_vp: 'Valor Fechado (Azuis) + Pago (Boletos)'
+  vf_vp: 'Valor Fechado (Azuis) + Pago (Brancas)'
 };
 
 function normText(s) {
@@ -1273,7 +1273,7 @@ function getEffectivePerms() {
 
 function getScopeSummaryLabel(scope) {
   if (!scope || scope.mode === 'all') return 'Clínica inteira';
-  if (scope.mode === 'blue_white_boleto') return 'Linhas Azuis + Brancas (Boleto)';
+  if (scope.mode === 'blue_white_boleto' || scope.mode === 'blue_white') return 'Azuis + Brancas + Planos (sem Amarelas)';
   if (scope.mode === 'dentist') {
     const list = scope.dentists || [];
     return list.length ? 'Dentista: ' + list.join(', ') : 'Nenhum dentista selecionado';
@@ -1295,10 +1295,9 @@ function recordMatchesScope(r, scope) {
     const targets = new Set((scope.closedBy || []).map(normText));
     return targets.size > 0 && targets.has(normText(r.closedBy));
   }
-  if (scope.mode === 'blue_white_boleto') {
-    if (r.color === 'B') return true;
-    if (r.color === 'W' && normText(r.payment).includes('boleto')) return true;
-    return false;
+  if (scope.mode === 'blue_white_boleto' || scope.mode === 'blue_white') {
+    // Inclui linhas Azuis ('B'), Brancas ('W') e Planos ('P'), excluindo somente Amarelas ('Y')
+    return r.color !== 'Y';
   }
   return true;
 }
@@ -1313,12 +1312,13 @@ function getCommissionBaseValue(r, baseMode) {
 function computeCommissionStats(rows, commCfg) {
   const rate = Number(commCfg?.rate) || 0;
   const baseMode = commCfg?.base || 'vp';
-  let totalBase = 0, blueBase = 0, blueCnt = 0, whiteBase = 0, whiteCnt = 0, otherBase = 0, otherCnt = 0;
+  let totalBase = 0, blueBase = 0, blueCnt = 0, whiteBase = 0, whiteCnt = 0, planosBase = 0, planosCnt = 0, otherBase = 0, otherCnt = 0;
   for (const r of rows) {
     const b = getCommissionBaseValue(r, baseMode);
     totalBase += b;
     if (r.color === 'B') { blueBase += b; blueCnt++; }
     else if (r.color === 'W') { whiteBase += b; whiteCnt++; }
+    else if (r.color === 'P') { planosBase += b; planosCnt++; }
     else { otherBase += b; otherCnt++; }
   }
   const factor = rate / 100;
@@ -1330,6 +1330,7 @@ function computeCommissionStats(rows, commCfg) {
     totalComm: totalBase * factor,
     blueBase, blueCnt, blueComm: blueBase * factor,
     whiteBase, whiteCnt, whiteComm: whiteBase * factor,
+    planosBase, planosCnt, planosComm: planosBase * factor,
     otherBase, otherCnt, otherComm: otherBase * factor
   };
 }
@@ -1983,13 +1984,12 @@ function applySessionVisibility() {
   if (msDent) msDent.classList.toggle('hidden', hideDentistFilter);
   if (msClosed) msClosed.classList.toggle('hidden', hideClosedByFilter);
 
-  // Sale type quick buttons adapted for blue_white_boleto
-  const isBwb = !SESSION.isAdmin && scope.mode === 'blue_white_boleto';
+  // Sale type quick buttons adapted for blue+white+planos scope (excludes only yellow)
+  const isBwb = !SESSION.isAdmin && (scope.mode === 'blue_white_boleto' || scope.mode === 'blue_white');
   const btnPlanos = document.getElementById('type-btn-planos');
   const prevLbl = document.getElementById('type-prev-label');
-  if (btnPlanos) btnPlanos.classList.toggle('hidden', isBwb);
-  if (prevLbl) prevLbl.textContent = isBwb ? 'Boletos (Brancas)' : 'Receb. Ant.';
-  if (isBwb && state.typeFilter === 'planos') state.typeFilter = 'all';
+  if (btnPlanos) btnPlanos.classList.remove('hidden');
+  if (prevLbl) prevLbl.textContent = isBwb ? 'Linhas Brancas' : 'Receb. Ant.';
 }
 
 function renderChrome() {
@@ -2184,7 +2184,7 @@ function renderOverview() {
         <div class="flex items-center justify-between gap-2">
           <span class="text-xs font-medium text-[var(--muted-foreground)] flex items-center gap-1.5">
             <span class="h-2.5 w-2.5 rounded-full ${isBwb ? 'bg-slate-400' : 'bg-yellow-400'} inline-block"></span>
-            ${isBwb ? 'Boletos (Brancas)' : 'Receb. Anteriores'}
+            ${isBwb ? 'Linhas Brancas' : 'Receb. Anteriores'}
           </span>
           <span class="${isBwb ? 'badge-white' : 'badge-yellow'} rounded-md px-1.5 py-0.5 text-[11px] font-medium tabular-nums">${fmtPct(pctPrev)}</span>
         </div>
@@ -2197,7 +2197,7 @@ function renderOverview() {
         </div>
         <div class="pt-2 border-t border-[var(--border)]/70 flex items-center justify-between text-xs text-[var(--muted-foreground)] tabular-nums">
           ${isBwb
-            ? `<span>⚪ Boletos pagos: <strong class="text-[var(--foreground)]">${st.whiteCnt} itens</strong></span><span>${fmtBRL(st.whiteVal)}</span>`
+            ? `<span>⚪ Linhas brancas: <strong class="text-[var(--foreground)]">${st.whiteCnt} itens</strong></span><span>${fmtBRL(st.whiteVal)}</span>`
             : `<span>🟡 Cartão: <strong class="text-[var(--foreground)]">${fmtBRLShort(st.yellowVal)}</strong></span><span>⚪ Boleto: <strong class="text-[var(--foreground)]">${fmtBRLShort(st.whiteVal)}</strong></span>`
           }
         </div>
@@ -2280,7 +2280,7 @@ function renderOverview() {
       <div class="flex items-center gap-2 min-w-0">
         <span class="h-2.5 w-2.5 rounded-full bg-slate-400 shrink-0"></span>
         <div class="truncate">
-          <div class="font-medium truncate">${isBwb ? 'Boletos (Linhas Brancas)' : 'Receb. Ant. (Boleto)'}</div>
+          <div class="font-medium truncate">${isBwb ? 'Linhas Brancas' : 'Receb. Ant. (Boleto)'}</div>
           <div class="text-[11px] text-[var(--muted-foreground)]">${st.whiteCnt} itens • ${fmtPct(pW)}</div>
         </div>
       </div>
@@ -2646,12 +2646,12 @@ function renderCommissions() {
               <p class="text-[var(--muted-foreground)]">Cada profissional acessa apenas os lançamentos no seu nome, com métricas e percentual escolhidos por você.</p>
             </div>
             <div class="rounded-xl border border-[var(--border)] bg-[var(--background)]/60 p-4 space-y-1">
-              <div class="font-semibold flex items-center gap-1.5"><span class="badge-role-recepcao rounded-full px-2 py-0.5 text-[10px]">Recepção</span> Azuis + Boletos</div>
-              <p class="text-[var(--muted-foreground)]">Visualiza linhas azuis (novas vendas) e linhas brancas pagas em Boleto, com comissão calculada automaticamente.</p>
+              <div class="font-semibold flex items-center gap-1.5"><span class="badge-role-recepcao rounded-full px-2 py-0.5 text-[10px]">Recepção</span> Sem Amarelas</div>
+              <p class="text-[var(--muted-foreground)]">Inclui linhas azuis, brancas e "Planos" (convênios), excluindo apenas as linhas amarelas, com comissão automática.</p>
             </div>
             <div class="rounded-xl border border-[var(--border)] bg-[var(--background)]/60 p-4 space-y-1">
-              <div class="font-semibold flex items-center gap-1.5"><span class="badge-role-asb rounded-full px-2 py-0.5 text-[10px]">ASB</span> Azuis + Boletos</div>
-              <p class="text-[var(--muted-foreground)]">Visualiza as linhas liberadas pela regra com seu próprio percentual configurável (inclusive decimais).</p>
+              <div class="font-semibold flex items-center gap-1.5"><span class="badge-role-asb rounded-full px-2 py-0.5 text-[10px]">ASB</span> Sem Amarelas</div>
+              <p class="text-[var(--muted-foreground)]">Inclui linhas azuis, brancas e "Planos" com seu próprio percentual configurável (inclusive decimais).</p>
             </div>
           </div>
         </div>
@@ -2781,6 +2781,7 @@ function renderCommissions() {
   let tableRows = rows;
   if (state.commTypeFilter === 'B') tableRows = tableRows.filter(r => r.color === 'B');
   else if (state.commTypeFilter === 'W') tableRows = tableRows.filter(r => r.color === 'W');
+  else if (state.commTypeFilter === 'P') tableRows = tableRows.filter(r => r.color === 'P');
   const q = state.commSearch.trim().toLowerCase();
   if (q) tableRows = tableRows.filter(r => r.patient.toLowerCase().includes(q) || r.dentist.toLowerCase().includes(q) || r.payment.toLowerCase().includes(q));
   tableRows = [...tableRows].sort((a, b) => b.date.localeCompare(a.date));
@@ -2848,12 +2849,14 @@ function renderCommissions() {
 
         <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between gap-2" style="border-top: 3px solid #94a3b8;">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-medium text-[var(--muted-foreground)]">${profile.scope?.mode === 'blue_white_boleto' ? 'Boletos (Linhas Brancas)' : 'Outros Recebimentos'}</span>
-            <span class="badge-white rounded px-1.5 py-0.5 text-[11px] tabular-nums">${profile.scope?.mode === 'blue_white_boleto' ? cSt.whiteCnt : (cSt.whiteCnt + cSt.otherCnt)}</span>
+            <span class="text-xs font-medium text-[var(--muted-foreground)]">${(profile.scope?.mode === 'blue_white_boleto' || profile.scope?.mode === 'blue_white') ? 'Brancas + Planos' : 'Brancas, Planos &amp; Outros'}</span>
+            <span class="badge-white rounded px-1.5 py-0.5 text-[11px] tabular-nums">${cSt.whiteCnt + cSt.planosCnt + cSt.otherCnt}</span>
           </div>
           <div>
-            <div class="text-xl font-bold tracking-tight tabular-nums">${fmtBRL(profile.scope?.mode === 'blue_white_boleto' ? cSt.whiteComm : (cSt.whiteComm + cSt.otherComm))}</div>
-            <div class="mt-1 text-xs text-[var(--muted-foreground)] tabular-nums">Base: ${fmtBRL(profile.scope?.mode === 'blue_white_boleto' ? cSt.whiteBase : (cSt.whiteBase + cSt.otherBase))}</div>
+            <div class="text-xl font-bold tracking-tight tabular-nums">${fmtBRL(cSt.whiteComm + cSt.planosComm + cSt.otherComm)}</div>
+            <div class="mt-1 text-xs text-[var(--muted-foreground)] tabular-nums">
+              Base: ${fmtBRL(cSt.whiteBase + cSt.planosBase + cSt.otherBase)}${cSt.planosCnt > 0 ? ` • Planos: ${fmtBRL(cSt.planosComm)}` : ''}
+            </div>
           </div>
         </div>
       </div>
@@ -2873,7 +2876,8 @@ function renderCommissions() {
           <div class="flex flex-wrap items-center gap-1.5">
             <button type="button" onclick="setCommTypeFilter('all')" class="rounded-lg border px-2.5 py-1 font-medium cursor-pointer ${state.commTypeFilter==='all'?'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]':'border-[var(--border)] bg-[var(--background)]'}">Todos (${rows.length})</button>
             <button type="button" onclick="setCommTypeFilter('B')" class="rounded-lg border px-2.5 py-1 font-medium cursor-pointer ${state.commTypeFilter==='B'?'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]':'border-[var(--border)] bg-[var(--background)]'}">🔵 Azuis (${cSt.blueCnt})</button>
-            <button type="button" onclick="setCommTypeFilter('W')" class="rounded-lg border px-2.5 py-1 font-medium cursor-pointer ${state.commTypeFilter==='W'?'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]':'border-[var(--border)] bg-[var(--background)]'}">⚪ Brancas / Boleto (${cSt.whiteCnt})</button>
+            <button type="button" onclick="setCommTypeFilter('W')" class="rounded-lg border px-2.5 py-1 font-medium cursor-pointer ${state.commTypeFilter==='W'?'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]':'border-[var(--border)] bg-[var(--background)]'}">⚪ Brancas (${cSt.whiteCnt})</button>
+            <button type="button" onclick="setCommTypeFilter('P')" class="rounded-lg border px-2.5 py-1 font-medium cursor-pointer ${state.commTypeFilter==='P'?'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]':'border-[var(--border)] bg-[var(--background)]'}">🏥 Planos (${cSt.planosCnt})</button>
           </div>
           <input type="text" value="${escHtml(state.commSearch)}" oninput="onCommSearchInput(this.value)" placeholder="Buscar paciente ou forma de pgto..."
             class="w-full sm:w-64 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-1.5 text-xs text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
@@ -2899,8 +2903,10 @@ function renderCommissions() {
                     const badge = r.color === 'B'
                       ? `<span class="badge-blue inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap"><span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>Nova Venda</span>`
                       : r.color === 'W'
-                        ? `<span class="badge-white inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap">Boleto (Branca)</span>`
-                        : `<span class="badge-yellow inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap">${r.color === 'P' ? 'Planos' : 'Receb. Ant.'}</span>`;
+                        ? `<span class="badge-white inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap">Linha Branca</span>`
+                        : r.color === 'P'
+                          ? `<span class="badge-planos inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap">Planos</span>`
+                          : `<span class="badge-yellow inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap">Receb. Ant.</span>`;
                     const baseVal = getCommissionBaseValue(r, commCfg.base || 'vp');
                     const commVal = baseVal * rateFactor;
                     return `
@@ -2972,9 +2978,8 @@ function renderCompare() {
   const metricSel = document.getElementById('compare-metric');
   if (!showLiq && metricSel.value === 'liquido') metricSel.value = 'bruto';
 
-  const isBwb = !SESSION.isAdmin && profile.scope?.mode === 'blue_white_boleto';
   const planosWrap = document.getElementById('compare-planos-wrap');
-  if (planosWrap) planosWrap.classList.toggle('hidden', isBwb);
+  if (planosWrap) planosWrap.classList.remove('hidden');
 
   // Style window preset buttons
   document.querySelectorAll('.cwin-btn').forEach(b => {
@@ -3311,11 +3316,13 @@ function renderRecords() {
 
   const scPrev = document.getElementById('sc-btn-prev');
   const scY = document.getElementById('sc-btn-y');
+  const scW = document.getElementById('sc-btn-w');
   const scP = document.getElementById('sc-btn-p');
   if (scPrev) scPrev.classList.toggle('hidden', isBwb);
   if (scY) scY.classList.toggle('hidden', isBwb);
-  if (scP) scP.classList.toggle('hidden', isBwb);
-  if (isBwb && ['prev', 'Y', 'P'].includes(state.subColorFilter)) state.subColorFilter = 'all';
+  if (scW) scW.textContent = isBwb ? 'Só Brancas' : 'Só Boleto';
+  if (scP) scP.classList.remove('hidden');
+  if (isBwb && ['prev', 'Y'].includes(state.subColorFilter)) state.subColorFilter = 'all';
 
   document.querySelectorAll('.sc-btn').forEach(b => {
     const a = b.dataset.sc === state.subColorFilter;
@@ -3382,7 +3389,7 @@ function renderRecords() {
           ? `<span class="badge-yellow inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap"><span class="h-1.5 w-1.5 rounded-full bg-yellow-400"></span>Receb. (Cartão)</span>`
           : r.color === 'P'
             ? `<span class="badge-planos inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap">Planos</span>`
-            : `<span class="badge-white inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap">Receb. (Boleto)</span>`;
+            : `<span class="badge-white inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap">${isBwb ? 'Linha Branca' : 'Receb. (Boleto)'}</span>`;
       return `
         <tr class="${rowCls} transition-colors">
           <td class="py-2 px-3 whitespace-nowrap tabular-nums">${fmtDateBR(r.date)}</td>
@@ -3918,7 +3925,7 @@ function renderUsersList() {
       <div class="rounded-xl border border-dashed border-[var(--border)] bg-[var(--background)]/40 p-6 text-center space-y-3">
         <div class="text-sm font-semibold">Nenhum login ${USERS_ROLE_FILTER === 'all' ? 'cadastrado ainda' : 'neste cargo'}</div>
         <p class="text-xs text-[var(--muted-foreground)] max-w-md mx-auto">
-          Crie logins individuais para cada <strong>Dentista</strong> (vendo só o que está no seu nome), <strong>Recepção</strong> (azuis + boletos brancos com % configurável) e <strong>ASB</strong> (comissão e permissões personalizadas).
+          Crie logins individuais para cada <strong>Dentista</strong> (vendo só o que está no seu nome), <strong>Recepção</strong> (azuis, brancas e planos — sem amarelas) e <strong>ASB</strong> (comissão e permissões personalizadas).
         </p>
         <div class="flex flex-wrap justify-center gap-2 pt-1">
           <button type="button" onclick="openUserEditor(null, 'dentista')" class="rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-1.5 text-xs font-medium hover:bg-sky-500/20 cursor-pointer">+ Novo Dentista</button>
