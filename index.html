@@ -313,6 +313,7 @@
       <div class="flex flex-wrap items-center justify-between gap-2.5">
         <div class="flex flex-wrap items-center gap-1.5">
           <span class="text-xs font-medium text-[var(--muted-foreground)] mr-1">Período:</span>
+          <button data-preset="today" onclick="applyDatePreset('today')" class="preset-btn rounded-lg border border-[var(--border)] px-2.5 py-1 text-xs font-medium transition cursor-pointer">Hoje</button>
           <button data-preset="current_month" onclick="applyDatePreset('current_month')" class="preset-btn rounded-lg border border-[var(--border)] px-2.5 py-1 text-xs font-medium transition cursor-pointer">Mês atual</button>
           <button data-preset="prev_month" onclick="applyDatePreset('prev_month')" class="preset-btn rounded-lg border border-[var(--border)] px-2.5 py-1 text-xs font-medium transition cursor-pointer">Mês anterior</button>
           <button data-preset="last_30" onclick="applyDatePreset('last_30')" class="preset-btn rounded-lg border border-[var(--border)] px-2.5 py-1 text-xs font-medium transition cursor-pointer">Últimos 30d</button>
@@ -1635,6 +1636,11 @@ function getPrevPeriodRange(startIso, endIso) {
   const d1 = new Date(startIso + 'T12:00:00');
   const d2 = new Date(endIso + 'T12:00:00');
   const spanDays = Math.round((d2 - d1) / 86400000) + 1;
+  if (spanDays === 1) {
+    const prev = new Date(d1.getTime() - 86400000);
+    const pIso = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}-${String(prev.getDate()).padStart(2, '0')}`;
+    return { start: pIso, end: pIso, label: 'dia ant.', desc: `${fmtDateBR(pIso)} (dia anterior)` };
+  }
   // Compare with the previous month in the same day range (or previous year when spanning > 45 days like full year)
   if (spanDays <= 45) {
     const pStart = shiftDateMonth(startIso, -1);
@@ -1673,12 +1679,15 @@ const MULTI_CONFIG = [
   { id: 'ms-closedBy', field: 'closedBy', setKey: 'closedBy', label: 'Fechado por' }
 ];
 let openPopoverId = null;
+const MULTI_OPTIONS_CACHE = {};
+const MULTI_SEARCH_QUERY = {};
 
 function renderMultiSelects() {
   for (const cfg of MULTI_CONFIG) {
     const el = document.getElementById(cfg.id);
     if (!el) continue;
     const options = getUniqueValues(cfg.field);
+    MULTI_OPTIONS_CACHE[cfg.setKey] = options;
     const sel = state[cfg.setKey];
     const isOpen = openPopoverId === cfg.id;
     let btnText = cfg.label;
@@ -1689,30 +1698,43 @@ function renderMultiSelects() {
       ? 'border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--foreground)] font-semibold'
       : 'border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]';
 
+    const q = (MULTI_SEARCH_QUERY[cfg.id] || '').trim();
+    const qNorm = normText(q);
+    const indexedOpts = options
+      .map((opt, idx) => ({ opt, idx }))
+      .filter(item => !qNorm || normText(item.opt).includes(qNorm));
+
     el.innerHTML = `
-      <button type="button" onclick="togglePopover('${cfg.id}', event)"
+      <button type="button" onclick="window.toggleFilterDropdown('${cfg.id}', event)"
         class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition cursor-pointer ${activeCls}">
         <span class="max-w-[145px] truncate">${escHtml(btnText)}</span>
-        <svg class="h-3.5 w-3.5 opacity-70 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <svg class="h-3.5 w-3.5 opacity-70 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
         </svg>
       </button>
       ${isOpen ? `
-        <div onclick="event.stopPropagation()" class="multi-popover absolute left-0 mt-1.5 w-56 rounded-xl border border-[var(--border)] bg-[var(--card)] p-2 z-40 space-y-1">
+        <div onclick="event.stopPropagation()" class="multi-popover absolute left-0 mt-1.5 w-60 rounded-xl border border-[var(--border)] bg-[var(--card)] p-2 z-50 space-y-1.5">
           <div class="flex items-center justify-between px-1.5 pb-1.5 border-b border-[var(--border)] text-xs">
-            <span class="font-semibold">${cfg.label}</span>
-            <button type="button" onclick="clearSet('${cfg.setKey}')" class="text-[var(--link)] hover:underline cursor-pointer">Todos</button>
+            <span class="font-semibold">${cfg.label} <span class="text-[11px] font-normal text-[var(--muted-foreground)]">(${options.length})</span></span>
+            <button type="button" onclick="clearSet('${cfg.setKey}')" class="text-[var(--link)] hover:underline cursor-pointer">Limpar</button>
           </div>
-          <div class="max-h-56 overflow-y-auto space-y-0.5 py-0.5">
-            ${options.map(opt => {
-              const checked = sel.has(opt);
-              const safeOpt = opt.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
-              return `
-                <label class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-[var(--background)] cursor-pointer select-none">
-                  <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleSetItem('${cfg.setKey}', '${safeOpt}')" class="accent-[var(--primary)] rounded" />
-                  <span class="truncate">${escHtml(opt)}</span>
-                </label>`;
-            }).join('')}
+          ${options.length > 6 ? `
+            <div class="px-1">
+              <input type="text" value="${escHtml(q)}" oninput="onMultiSearchInput('${cfg.id}', this.value)" placeholder="Buscar ${cfg.label.toLowerCase()}..."
+                class="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] px-2 py-1 text-xs text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
+            </div>
+          ` : ''}
+          <div class="max-h-60 overflow-y-auto space-y-0.5 py-0.5">
+            ${indexedOpts.length === 0
+              ? `<div class="px-2 py-3 text-center text-xs text-[var(--muted-foreground)]">Nenhuma opção encontrada.</div>`
+              : indexedOpts.map(({ opt, idx }) => {
+                  const checked = sel.has(opt);
+                  return `
+                    <label class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-[var(--background)] cursor-pointer select-none">
+                      <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleSetItemByIdx('${cfg.setKey}', ${idx})" class="accent-[var(--primary)] rounded" />
+                      <span class="truncate">${escHtml(opt)}</span>
+                    </label>`;
+                }).join('')}
           </div>
         </div>
       ` : ''}
@@ -1720,17 +1742,40 @@ function renderMultiSelects() {
   }
 }
 
-function togglePopover(id, ev) {
-  ev.stopPropagation();
+function toggleFilterDropdown(id, ev) {
+  if (ev) ev.stopPropagation();
   openPopoverId = (openPopoverId === id) ? null : id;
+  if (!openPopoverId) MULTI_SEARCH_QUERY[id] = '';
   renderMultiSelects();
 }
+window.toggleFilterDropdown = toggleFilterDropdown;
+
+function onMultiSearchInput(id, val) {
+  MULTI_SEARCH_QUERY[id] = val;
+  renderMultiSelects();
+  const inp = document.querySelector(`#${id} input[type="text"]`);
+  if (inp) { inp.focus(); inp.setSelectionRange(val.length, val.length); }
+}
+
 document.addEventListener('click', () => {
   if (openPopoverId) {
     openPopoverId = null;
     renderMultiSelects();
   }
 });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && openPopoverId) {
+    openPopoverId = null;
+    renderMultiSelects();
+  }
+});
+
+function toggleSetItemByIdx(setKey, idx) {
+  const list = MULTI_OPTIONS_CACHE[setKey] || [];
+  const val = list[idx];
+  if (val === undefined) return;
+  toggleSetItem(setKey, val);
+}
 
 function toggleSetItem(setKey, val) {
   const s = state[setKey];
@@ -1771,13 +1816,22 @@ function clearAllFilters() {
 // ============================================================
 // 5. DATE PRESETS & NAVIGATION CONTROLS
 // ============================================================
+function getLocalTodayISO() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
 function applyDatePreset(preset) {
   state.preset = preset;
-  const maxD = META.maxDate || '2026-12-11';
+  const maxD = META.maxDate || getLocalTodayISO();
   const maxY = parseInt(maxD.slice(0,4), 10);
   const maxM = parseInt(maxD.slice(5,7), 10);
 
-  if (preset === 'current_month') {
+  if (preset === 'today') {
+    const todayIso = getLocalTodayISO();
+    state.dateStart = todayIso;
+    state.dateEnd = todayIso;
+  } else if (preset === 'current_month') {
     state.dateStart = `${maxY}-${String(maxM).padStart(2,'0')}-01`;
     state.dateEnd = maxD;
   } else if (preset === 'prev_month') {
