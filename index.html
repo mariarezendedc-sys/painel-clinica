@@ -1,46 +1,97 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dashboard Financeiro — Clínica Odontológica</title>
+  <title>Dashboard de Vendas — Clínica Odontológica</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style id="app-styles">
-    /* Custom subtle helpers that respect injected theme tokens */
+    :root {
+      --background: #F4F5F7;
+      --content: #F4F5F7;
+      --card: #FFFFFF;
+      --sidebar: #ECEEF2;
+      --border: #E2E5EC;
+      --card-border: #E2E5EC;
+      --foreground: #1F2430;
+      --muted-foreground: #5E6575;
+      --primary: #7D6B91;
+      --primary-foreground: #FFFFFF;
+      --link: #6C5B7B;
+      --success: #4BB592;
+      --warning: #B59224;
+      --error: #C94A4A;
+      --aqua: #66CDAA;
+      --aqua-deep: #3E9E7F;
+      --butter: #F9E79F;
+      --butter-border: #DFC45E;
+      --butter-text: #7A5F0A;
+      --purple: #7D6B91;
+      --purple-dark: #6C5B7B;
+    }
+
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
+      background-color: var(--background);
+      color: var(--foreground);
+      font-family: Calibri, "Carlito", "Segoe UI", Arial, sans-serif;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    /* Typography spec: Times New Roman 14px bold for all titles; Calibri 12px for all other text, labels, tables, buttons and numbers */
+    h1, h2, h3, h4, .dash-title, .kpi-title {
+      font-family: "Times New Roman", Times, Georgia, serif !important;
+      font-size: 14px !important;
+      font-weight: 700 !important;
+      line-height: 1.3;
+      color: var(--foreground);
+    }
+
+    body p, body span, body div, body button, body input, body select, body textarea,
+    body table, body th, body td, body label, body a, body li, svg text {
+      font-family: Calibri, "Carlito", "Segoe UI", Arial, sans-serif;
+    }
+
+    body button, body input, body select, body textarea, body table, body th, body td,
+    body p, body label, .kpi-number {
+      font-size: 12px !important;
+    }
+
     .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    /* Palette-harmonized row highlights */
     .row-blue {
-      background-color: rgba(14, 165, 233, 0.11);
-      border-left: 3px solid #0ea5e9;
+      background-color: rgba(102, 205, 170, 0.14);
+      border-left: 3px solid #66CDAA;
     }
-    .row-blue:hover { background-color: rgba(14, 165, 233, 0.17); }
+    .row-blue:hover { background-color: rgba(102, 205, 170, 0.22); }
     .row-yellow {
-      background-color: rgba(234, 179, 8, 0.09);
-      border-left: 3px solid #eab308;
+      background-color: rgba(249, 231, 159, 0.28);
+      border-left: 3px solid #DFC45E;
     }
-    .row-yellow:hover { background-color: rgba(234, 179, 8, 0.15); }
+    .row-yellow:hover { background-color: rgba(249, 231, 159, 0.42); }
     .row-white {
       border-left: 3px solid transparent;
     }
-    .row-white:hover { background-color: rgba(148, 163, 184, 0.08); }
+    .row-white:hover { background-color: rgba(125, 107, 145, 0.06); }
     .row-planos {
-      background-color: rgba(16, 185, 129, 0.09);
-      border-left: 3px solid #10b981;
+      background-color: rgba(125, 107, 145, 0.12);
+      border-left: 3px solid #7D6B91;
     }
+    .row-planos:hover { background-color: rgba(125, 107, 145, 0.20); }
+
+    /* Badges in Aqua, Butter Yellow & Nova York Purple */
     .badge-blue {
-      background-color: rgba(14, 165, 233, 0.15);
-      color: #0284c7;
-      border: 1px solid rgba(14, 165, 233, 0.35);
-    }
-    .dark .badge-blue, html:not(.light) .badge-blue {
-      color: #38bdf8;
+      background-color: rgba(102, 205, 170, 0.22);
+      color: #2B7A60;
+      border: 1px solid rgba(102, 205, 170, 0.55);
     }
     .badge-yellow {
-      background-color: rgba(234, 179, 8, 0.16);
-      color: #a16207;
-      border: 1px solid rgba(234, 179, 8, 0.4);
-    }
-    .dark .badge-yellow, html:not(.light) .badge-yellow {
-      color: #facc15;
+      background-color: rgba(249, 231, 159, 0.55);
+      color: #7A5F0A;
+      border: 1px solid #DFC45E;
     }
     .badge-white {
       background-color: rgba(148, 163, 184, 0.15);
@@ -48,49 +99,40 @@
       border: 1px solid var(--border);
     }
     .badge-planos {
-      background-color: rgba(16, 185, 129, 0.15);
-      color: #059669;
-      border: 1px solid rgba(16, 185, 129, 0.35);
-    }
-    .dark .badge-planos, html:not(.light) .badge-planos {
-      color: #34d399;
+      background-color: rgba(125, 107, 145, 0.16);
+      color: #5B4A6D;
+      border: 1px solid rgba(125, 107, 145, 0.42);
     }
     .badge-role-admin {
-      background-color: rgba(139, 92, 246, 0.14);
-      color: #6d28d9;
-      border: 1px solid rgba(139, 92, 246, 0.35);
+      background-color: rgba(125, 107, 145, 0.18);
+      color: #5B4A6D;
+      border: 1px solid rgba(125, 107, 145, 0.42);
     }
-    .dark .badge-role-admin, html:not(.light) .badge-role-admin { color: #c4b5fd; }
     .badge-role-dentista {
-      background-color: rgba(14, 165, 233, 0.14);
-      color: #0369a1;
-      border: 1px solid rgba(14, 165, 233, 0.35);
+      background-color: rgba(102, 205, 170, 0.22);
+      color: #2B7A60;
+      border: 1px solid rgba(102, 205, 170, 0.5);
     }
-    .dark .badge-role-dentista, html:not(.light) .badge-role-dentista { color: #38bdf8; }
     .badge-role-recepcao {
-      background-color: rgba(245, 158, 11, 0.14);
-      color: #b45309;
-      border: 1px solid rgba(245, 158, 11, 0.35);
+      background-color: rgba(249, 231, 159, 0.55);
+      color: #7A5F0A;
+      border: 1px solid #DFC45E;
     }
-    .dark .badge-role-recepcao, html:not(.light) .badge-role-recepcao { color: #fbbf24; }
     .badge-role-asb {
-      background-color: rgba(16, 185, 129, 0.14);
-      color: #047857;
-      border: 1px solid rgba(16, 185, 129, 0.35);
+      background-color: rgba(125, 107, 145, 0.14);
+      color: #6C5B7B;
+      border: 1px solid rgba(125, 107, 145, 0.35);
     }
-    .dark .badge-role-asb, html:not(.light) .badge-role-asb { color: #34d399; }
     .delta-up {
-      background-color: rgba(16, 185, 129, 0.14);
-      color: #059669;
+      background-color: rgba(102, 205, 170, 0.22);
+      color: #2B7A60;
     }
-    .dark .delta-up, html:not(.light) .delta-up { color: #34d399; }
     .delta-down {
-      background-color: rgba(239, 68, 68, 0.14);
-      color: #dc2626;
+      background-color: rgba(201, 74, 74, 0.14);
+      color: #B43737;
     }
-    .dark .delta-down, html:not(.light) .delta-down { color: #f87171; }
     .delta-flat {
-      background-color: rgba(148, 163, 184, 0.14);
+      background-color: rgba(148, 163, 184, 0.16);
       color: var(--muted-foreground);
     }
     .chart-tooltip {
@@ -98,17 +140,29 @@
       pointer-events: none;
       z-index: 60;
       min-width: 180px;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+      box-shadow: 0 10px 28px rgba(31, 36, 48, 0.14);
       transition: opacity 0.12s ease;
     }
     .multi-popover {
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+      box-shadow: 0 12px 32px rgba(31, 36, 48, 0.15);
+      max-width: calc(100vw - 2rem);
+    }
+    /* Responsive helpers */
+    .evo-chart-wrap {
+      max-width: 920px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+    @media (max-width: 639px) {
+      .multi-popover {
+        width: min(15rem, calc(100vw - 2rem)) !important;
+      }
     }
     /* Smooth custom scrollbar */
     ::-webkit-scrollbar { width: 7px; height: 7px; }
     ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
-    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.55); }
+    ::-webkit-scrollbar-thumb { background: rgba(125, 107, 145, 0.3); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(125, 107, 145, 0.5); }
     @media print {
       .no-print { display: none !important; }
     }
@@ -151,36 +205,33 @@
   <!-- Multi-User Login & Lock Screen (AES-256-GCM) -->
   <div id="lock-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-[var(--background)] p-4">
     <div class="w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-xl space-y-5">
-      <div class="flex flex-col items-center text-center space-y-2">
-        <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--primary)] text-[var(--primary-foreground)] shadow-sm">
-          <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
-          </svg>
-        </div>
-        <h2 class="text-base font-semibold tracking-tight">Painel da Clínica — Acesso Seguro</h2>
-        <p id="lock-subtitle" class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+      <div class="flex flex-col items-center text-center space-y-2.5">
+        <img src="logo-clinica.jpg" alt="Logo da Clínica"
+          class="h-14 w-14 rounded-2xl object-cover shadow-sm border border-[var(--border)]" />
+        <h2 class="dash-title tracking-tight">Dashboard de Vendas — Acesso Seguro</h2>
+        <p id="lock-subtitle" class="text-[var(--muted-foreground)] leading-relaxed">
           Digite seu login e senha. O sistema identifica automaticamente seu perfil e exibe apenas os dados autorizados (<strong>AES-256</strong>).
         </p>
       </div>
 
       <!-- First-time Migration Info (only shown before AUTH_VAULT is created) -->
-      <div id="lock-setup-banner" class="hidden rounded-xl border border-sky-500/30 bg-sky-500/10 px-3.5 py-2.5 text-xs text-[var(--foreground)] leading-relaxed">
+      <div id="lock-setup-banner" class="hidden rounded-xl border border-[var(--purple)]/30 bg-[var(--purple)]/10 px-3.5 py-2.5 text-[var(--foreground)] leading-relaxed">
         <strong>Primeiro acesso:</strong> use o login <strong>admin</strong> e a senha atual da clínica para entrar como Administrador e cadastrar os logins da equipe.
       </div>
 
       <form onsubmit="handleUnlockSubmit(event)" class="space-y-3">
         <div id="lock-username-wrap" class="space-y-1">
-          <label for="lock-username" class="block text-[11px] font-medium text-[var(--muted-foreground)]">Login</label>
+          <label for="lock-username" class="block font-medium text-[var(--muted-foreground)]">Login</label>
           <input id="lock-username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false"
             placeholder="Digite seu login"
-            class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-3.5 py-2.5 text-sm text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
+            class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-3.5 py-2.5 text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
         </div>
 
         <div class="space-y-1">
-          <label for="lock-password" class="block text-[11px] font-medium text-[var(--muted-foreground)]">Senha</label>
+          <label for="lock-password" class="block font-medium text-[var(--muted-foreground)]">Senha</label>
           <div class="relative">
             <input id="lock-password" type="password" autocomplete="current-password" placeholder="Digite sua senha"
-              class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] pl-3.5 pr-10 py-2.5 text-sm text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
+              class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] pl-3.5 pr-10 py-2.5 text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
             <button type="button" onclick="toggleLockPwdVisibility()" title="Mostrar/ocultar senha"
               class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">
               <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -191,138 +242,135 @@
           </div>
         </div>
 
-        <label class="flex items-center gap-2 text-xs text-[var(--muted-foreground)] cursor-pointer select-none">
+        <label class="flex items-center gap-2 text-[var(--muted-foreground)] cursor-pointer select-none">
           <input id="lock-remember" type="checkbox" checked class="accent-[var(--primary)] rounded" />
           <span>Manter conectado neste dispositivo</span>
         </label>
 
-        <div id="lock-error" class="hidden rounded-lg bg-red-500/10 border border-red-500/30 px-3 py-2 text-xs text-red-600 dark:text-red-400"></div>
+        <div id="lock-error" class="hidden rounded-lg bg-red-500/10 border border-red-500/30 px-3 py-2 text-red-700"></div>
 
         <button id="btn-unlock" type="submit"
-          class="w-full rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] py-2.5 text-xs font-semibold hover:opacity-90 transition cursor-pointer shadow-sm">
+          class="w-full rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] py-2.5 font-semibold hover:opacity-90 transition cursor-pointer shadow-sm">
           Entrar no Painel
         </button>
       </form>
 
-      <p class="text-[11px] text-center text-[var(--muted-foreground)]">
+      <p class="text-center text-[var(--muted-foreground)]">
         Os dados são descriptografados localmente no seu navegador com criptografia individual por usuário.
       </p>
     </div>
   </div>
 
   <!-- Top Header -->
-  <header class="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--background)]/95 backdrop-blur">
-    <div class="mx-auto max-w-[1440px] px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3 min-w-0">
-        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold shadow-sm">
-          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
-          </svg>
-        </div>
+  <header class="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--card)]/95 backdrop-blur">
+    <div class="mx-auto max-w-[1440px] px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+      <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+        <img src="logo-clinica.jpg" alt="Logo da Clínica"
+          class="h-10 w-10 sm:h-11 sm:w-11 shrink-0 rounded-xl object-cover shadow-sm border border-[var(--border)]" />
         <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-2">
-            <h1 class="text-base sm:text-lg font-semibold tracking-tight truncate">Painel de Faturamento &amp; Vendas</h1>
-            <span id="header-user-badge" class="hidden inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"></span>
+            <h1 class="dash-title tracking-tight truncate">Dashboard de Vendas</h1>
+            <span id="header-user-badge" class="hidden inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium"></span>
           </div>
-          <p id="header-subtitle" class="text-xs text-[var(--muted-foreground)] truncate">Aguardando login...</p>
+          <p id="header-subtitle" class="text-[var(--muted-foreground)] truncate">Aguardando login...</p>
         </div>
       </div>
 
       <!-- Action Buttons -->
-      <div class="flex flex-wrap items-center gap-2 no-print" id="header-actions">
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 no-print w-full sm:w-auto justify-start sm:justify-end" id="header-actions">
         <button id="btn-users-modal" type="button" onclick="openUsersModal()"
-          class="admin-only hidden inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs font-medium hover:border-[var(--primary)] transition cursor-pointer">
-          <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          class="admin-only hidden inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 sm:px-3 py-1.5 font-medium hover:border-[var(--primary)] transition cursor-pointer">
+          <svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" />
           </svg>
           <span>Logins &amp; Acessos</span>
-          <span id="users-count-badge" class="rounded-full bg-[var(--primary)]/15 text-[var(--primary)] px-1.5 py-0.2 text-[10px] font-semibold tabular-nums">0</span>
+          <span id="users-count-badge" class="rounded-full bg-[var(--primary)]/15 text-[var(--primary)] px-1.5 py-0.2 font-semibold tabular-nums">0</span>
         </button>
         <button id="btn-upload-modal" type="button" onclick="openModal('modal-upload')"
-          class="admin-only inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs font-medium hover:border-[var(--primary)] transition cursor-pointer">
-          <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          class="admin-only inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 sm:px-3 py-1.5 font-medium hover:border-[var(--primary)] transition cursor-pointer">
+          <svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
           </svg>
           <span>Atualizar Planilha</span>
         </button>
         <button id="btn-share-modal" type="button" onclick="openShareModal()"
-          class="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] px-3 py-1.5 text-xs font-medium hover:opacity-90 transition cursor-pointer shadow-sm">
-          <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          class="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] px-2.5 sm:px-3 py-1.5 font-medium hover:opacity-90 transition cursor-pointer shadow-sm">
+          <svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z" />
           </svg>
           <span id="btn-share-label">Compartilhar</span>
         </button>
         <button id="btn-lock-app" type="button" onclick="lockDashboard()" title="Sair / Trocar conta"
-          class="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:border-[var(--primary)] transition cursor-pointer">
-          <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          class="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:border-[var(--primary)] transition cursor-pointer">
+          <svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9" />
           </svg>
-          <span class="hidden sm:inline">Sair</span>
+          <span>Sair</span>
         </button>
       </div>
     </div>
 
     <!-- Navigation Tabs -->
-    <div class="mx-auto max-w-[1440px] px-4 sm:px-6 flex items-center justify-between gap-2 overflow-x-auto whitespace-nowrap border-t border-[var(--border)]/60">
+    <div class="mx-auto max-w-[1440px] px-3 sm:px-6 flex items-center justify-between gap-2 overflow-x-auto whitespace-nowrap border-t border-[var(--border)]/60">
       <nav class="flex items-center gap-1" role="tablist">
-        <button data-tab="overview" onclick="switchTab('overview')" class="tab-btn px-3 py-2.5 text-xs font-medium border-b-2 transition cursor-pointer">
+        <button data-tab="overview" onclick="switchTab('overview')" class="tab-btn px-3 py-2.5 font-medium border-b-2 transition cursor-pointer">
           Visão Geral
         </button>
-        <button data-tab="commissions" onclick="switchTab('commissions')" class="tab-btn px-3 py-2.5 text-xs font-medium border-b-2 transition cursor-pointer flex items-center gap-1.5">
+        <button data-tab="commissions" onclick="switchTab('commissions')" class="tab-btn px-3 py-2.5 font-medium border-b-2 transition cursor-pointer flex items-center gap-1.5">
           <span>Comissões</span>
         </button>
-        <button data-tab="compare" onclick="switchTab('compare')" class="tab-btn px-3 py-2.5 text-xs font-medium border-b-2 transition cursor-pointer flex items-center gap-1.5">
+        <button data-tab="compare" onclick="switchTab('compare')" class="tab-btn px-3 py-2.5 font-medium border-b-2 transition cursor-pointer flex items-center gap-1.5">
           <span>Comparativo 2024 × 2025 × 2026</span>
         </button>
-        <button data-tab="records" onclick="switchTab('records')" class="tab-btn px-3 py-2.5 text-xs font-medium border-b-2 transition cursor-pointer">
+        <button data-tab="records" onclick="switchTab('records')" class="tab-btn px-3 py-2.5 font-medium border-b-2 transition cursor-pointer">
           Lançamentos
         </button>
-        <button data-tab="schedule" onclick="switchTab('schedule')" class="tab-btn px-3 py-2.5 text-xs font-medium border-b-2 transition cursor-pointer flex items-center gap-1.5">
+        <button data-tab="schedule" onclick="switchTab('schedule')" class="tab-btn px-3 py-2.5 font-medium border-b-2 transition cursor-pointer flex items-center gap-1.5">
           <span>Agendamentos</span>
-          <span class="rounded-full bg-[var(--card)] border border-[var(--border)] px-1.5 py-0.5 text-[10px] text-[var(--muted-foreground)]">Em breve</span>
+          <span class="rounded-full bg-[var(--background)] border border-[var(--border)] px-1.5 py-0.5 text-[var(--muted-foreground)]">Em breve</span>
         </button>
       </nav>
 
-      <!-- Global Metric Toggle (Bruto vs Líquido) -->
-      <div id="metric-toggle-wrap" class="hidden md:flex items-center gap-1.5 py-1.5 text-xs">
+      <!-- Global Metric Toggle (Bruto vs Caixa) -->
+      <div id="metric-toggle-wrap" class="hidden md:flex items-center gap-1.5 py-1.5">
         <span class="text-[var(--muted-foreground)]">Exibir gráficos em:</span>
-        <div class="inline-flex rounded-lg border border-[var(--border)] bg-[var(--card)] p-0.5">
-          <button id="metric-bruto" onclick="setMetricMode('bruto')" class="metric-toggle rounded-md px-2.5 py-1 text-xs font-medium transition cursor-pointer">Valor Bruto</button>
-          <button id="metric-liquido" onclick="setMetricMode('liquido')" class="metric-toggle rounded-md px-2.5 py-1 text-xs font-medium transition cursor-pointer">Valor Líquido</button>
+        <div class="inline-flex rounded-lg border border-[var(--border)] bg-[var(--background)] p-0.5">
+          <button id="metric-bruto" onclick="setMetricMode('bruto')" class="metric-toggle rounded-md px-2.5 py-1 font-medium transition cursor-pointer">Valor Bruto</button>
+          <button id="metric-liquido" onclick="setMetricMode('liquido')" class="metric-toggle rounded-md px-2.5 py-1 font-medium transition cursor-pointer">Caixa</button>
         </div>
       </div>
     </div>
   </header>
 
   <!-- Global Filter Bar -->
-  <section id="global-filters" class="border-b border-[var(--border)] bg-[var(--card)]/60 no-print">
-    <div class="mx-auto max-w-[1440px] px-4 sm:px-6 py-3 space-y-2.5">
+  <section id="global-filters" class="border-b border-[var(--border)] bg-[var(--card)]/90 no-print">
+    <div class="mx-auto max-w-[1440px] px-3 sm:px-6 py-3 space-y-2.5">
       <!-- Row 1: Date presets + Custom date range + Mobile filter toggle -->
-      <div class="flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
         <div class="flex flex-wrap items-center gap-1.5">
-          <span class="text-xs font-medium text-[var(--muted-foreground)] mr-1">Período:</span>
-          <button data-preset="today" onclick="applyDatePreset('today')" class="preset-btn rounded-lg border border-[var(--border)] px-2.5 py-1 text-xs font-medium transition cursor-pointer">Hoje</button>
-          <button data-preset="current_month" onclick="applyDatePreset('current_month')" class="preset-btn rounded-lg border border-[var(--border)] px-2.5 py-1 text-xs font-medium transition cursor-pointer">Mês atual</button>
-          <button data-preset="prev_month" onclick="applyDatePreset('prev_month')" class="preset-btn rounded-lg border border-[var(--border)] px-2.5 py-1 text-xs font-medium transition cursor-pointer">Mês anterior</button>
-          <button data-preset="last_30" onclick="applyDatePreset('last_30')" class="preset-btn rounded-lg border border-[var(--border)] px-2.5 py-1 text-xs font-medium transition cursor-pointer">Últimos 30d</button>
-          <button data-preset="year_2026" onclick="applyDatePreset('year_2026')" class="preset-btn rounded-lg border border-[var(--border)] px-2.5 py-1 text-xs font-medium transition cursor-pointer">Ano 2026</button>
-          <button data-preset="year_2025" onclick="applyDatePreset('year_2025')" class="preset-btn rounded-lg border border-[var(--border)] px-2.5 py-1 text-xs font-medium transition cursor-pointer hidden sm:inline-block">Ano 2025</button>
-          <button data-preset="year_2024" onclick="applyDatePreset('year_2024')" class="preset-btn rounded-lg border border-[var(--border)] px-2.5 py-1 text-xs font-medium transition cursor-pointer hidden sm:inline-block">Ano 2024</button>
+          <span class="font-medium text-[var(--muted-foreground)] mr-1">Período:</span>
+          <button data-preset="today" onclick="applyDatePreset('today')" class="preset-btn rounded-lg border border-[var(--border)] px-2.5 py-1 font-medium transition cursor-pointer">Hoje</button>
+          <button data-preset="current_month" onclick="applyDatePreset('current_month')" class="preset-btn rounded-lg border border-[var(--border)] px-2.5 py-1 font-medium transition cursor-pointer">Mês atual</button>
+          <button data-preset="prev_month" onclick="applyDatePreset('prev_month')" class="preset-btn rounded-lg border border-[var(--border)] px-2.5 py-1 font-medium transition cursor-pointer">Mês anterior</button>
+          <button data-preset="last_30" onclick="applyDatePreset('last_30')" class="preset-btn rounded-lg border border-[var(--border)] px-2.5 py-1 font-medium transition cursor-pointer">Últimos 30d</button>
+          <button data-preset="year_2026" onclick="applyDatePreset('year_2026')" class="preset-btn rounded-lg border border-[var(--border)] px-2.5 py-1 font-medium transition cursor-pointer">Ano 2026</button>
+          <button data-preset="year_2025" onclick="applyDatePreset('year_2025')" class="preset-btn rounded-lg border border-[var(--border)] px-2.5 py-1 font-medium transition cursor-pointer hidden sm:inline-block">Ano 2025</button>
+          <button data-preset="year_2024" onclick="applyDatePreset('year_2024')" class="preset-btn rounded-lg border border-[var(--border)] px-2.5 py-1 font-medium transition cursor-pointer hidden sm:inline-block">Ano 2024</button>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="flex items-center gap-1.5 text-xs">
+        <div class="flex flex-wrap items-center justify-between sm:justify-start gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
             <label for="date-start" class="text-[var(--muted-foreground)]">De</label>
             <input id="date-start" type="date" onchange="onManualDateChange()"
-              class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-2 py-1 text-xs text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
+              class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-2 py-1 text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
             <label for="date-end" class="text-[var(--muted-foreground)]">até</label>
             <input id="date-end" type="date" onchange="onManualDateChange()"
-              class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-2 py-1 text-xs text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
+              class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-2 py-1 text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
           </div>
 
           <!-- Mobile Filter Drawer Toggle -->
           <button id="btn-mobile-filters" type="button" onclick="toggleMobileFilters()"
-            class="sm:hidden inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1 text-xs font-medium cursor-pointer">
+            class="sm:hidden inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1 font-medium cursor-pointer">
             <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 01-.659 1.591l-5.432 5.432a2.25 2.25 0 00-.659 1.591v2.927a2.25 2.25 0 01-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 00-.659-1.591L3.659 7.409A2.25 2.25 0 013 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0112 3z" />
             </svg>
@@ -340,26 +388,29 @@
         <div class="relative" id="ms-closedBy"></div>
 
         <!-- Sale Type Quick Filter -->
-        <div id="type-filter-bar" class="flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--background)] p-0.5 text-xs">
+        <div id="type-filter-bar" class="flex flex-wrap items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--background)] p-0.5">
           <button data-type="all" onclick="setTypeFilter('all')" class="type-btn rounded-md px-2 py-1 font-medium transition cursor-pointer">Todos</button>
           <button data-type="blue" onclick="setTypeFilter('blue')" class="type-btn rounded-md px-2 py-1 font-medium transition cursor-pointer flex items-center gap-1">
-            <span class="h-2 w-2 rounded-full bg-sky-500 inline-block"></span>Novas Vendas
+            <span class="h-2 w-2 rounded-full inline-block" style="background:#66CDAA;"></span>Novas Vendas
           </button>
           <button data-type="prev" onclick="setTypeFilter('prev')" class="type-btn rounded-md px-2 py-1 font-medium transition cursor-pointer flex items-center gap-1">
-            <span class="h-2 w-2 rounded-full bg-yellow-400 inline-block"></span><span id="type-prev-label">Receb. Ant.</span>
+            <span class="h-2 w-2 rounded-full inline-block border" style="background:#F9E79F; border-color:#DFC45E;"></span><span id="type-prev-label">Repasse do Cartão</span>
           </button>
           <button id="type-btn-planos" data-type="planos" onclick="setTypeFilter('planos')" class="type-btn rounded-md px-2 py-1 font-medium transition cursor-pointer flex items-center gap-1">
-            <span class="h-2 w-2 rounded-full bg-emerald-500 inline-block"></span>Planos
+            <span class="h-2 w-2 rounded-full inline-block" style="background:#7D6B91;"></span>Planos
+          </button>
+          <button id="type-btn-conversao" data-type="conversao" onclick="setTypeFilter('conversao')" class="type-btn rounded-md px-2 py-1 font-medium transition cursor-pointer flex items-center gap-1">
+            <span class="h-2 w-2 rounded-full inline-block" style="background:#3E9E7F;"></span>Conversão
           </button>
         </div>
 
-        <!-- Mobile Bruto/Líquido Toggle -->
-        <div id="metric-toggle-sm-wrap" class="flex md:hidden items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--background)] p-0.5 text-xs">
+        <!-- Mobile Bruto/Caixa Toggle -->
+        <div id="metric-toggle-sm-wrap" class="flex md:hidden items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--background)] p-0.5">
           <button onclick="setMetricMode('bruto')" class="metric-toggle-sm rounded-md px-2 py-1 font-medium cursor-pointer" data-m="bruto">Bruto</button>
-          <button onclick="setMetricMode('liquido')" class="metric-toggle-sm rounded-md px-2 py-1 font-medium cursor-pointer" data-m="liquido">Líquido</button>
+          <button onclick="setMetricMode('liquido')" class="metric-toggle-sm rounded-md px-2 py-1 font-medium cursor-pointer" data-m="liquido">Caixa</button>
         </div>
 
-        <button id="btn-clear-filters" onclick="clearAllFilters()" class="hidden ml-auto text-xs font-medium text-[var(--link)] hover:underline cursor-pointer">
+        <button id="btn-clear-filters" onclick="clearAllFilters()" class="hidden ml-auto font-medium text-[var(--link)] hover:underline cursor-pointer">
           Limpar filtros
         </button>
       </div>
@@ -386,95 +437,84 @@
       <!-- 4 Hero KPI Cards -->
       <div id="kpi-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5"></div>
 
-      <!-- Visual Composition Strip: Novas Vendas (Azul) vs Recebimentos Anteriores (Brancas & Amarelas) vs Planos -->
+      <!-- Visual Composition Strip: Novas Vendas vs Repasse do Cartão vs Planos -->
       <div id="card-composition" class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-sm font-semibold">Composição do Faturamento — Novas Vendas vs. Recebimentos Anteriores</h2>
-            <p class="text-xs text-[var(--muted-foreground)]">Identificação automática pelas cores da planilha: azul (novas vendas), amarela (receb. cartão) e branca (receb. boleto).</p>
+            <h2>Composição do Faturamento — Novas Vendas vs. Repasse do Cartão</h2>
           </div>
-          <div id="composition-total" class="text-xs font-medium text-[var(--muted-foreground)] tabular-nums"></div>
+          <div id="composition-total" class="font-medium text-[var(--muted-foreground)] tabular-nums"></div>
         </div>
         <div id="composition-bar" class="h-3.5 w-full rounded-full overflow-hidden flex bg-[var(--background)] border border-[var(--border)]"></div>
-        <div id="composition-legend" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs"></div>
+        <div id="composition-legend" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
       </div>
 
-      <!-- Evolution Chart -->
+      <!-- Evolution Chart (Compact & Balanced) -->
       <div id="card-evolution" class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-sm font-semibold">Evolução no Período</h2>
-            <p id="evo-subtitle" class="text-xs text-[var(--muted-foreground)]">Novas vendas (azul) e recebimentos anteriores por dia</p>
+            <h2>Evolução no Período</h2>
+            <p id="evo-subtitle" class="text-[var(--muted-foreground)]">Novas Vendas e Repasse do Cartão por dia</p>
           </div>
-          <div class="flex flex-wrap items-center gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-2">
             <div id="evo-mode-toggle" class="inline-flex rounded-lg border border-[var(--border)] bg-[var(--background)] p-0.5">
-              <button onclick="setEvoMode('type')" data-evomode="type" class="evomode-btn rounded-md px-2.5 py-1 font-medium cursor-pointer">Novas × Receb.</button>
-              <button onclick="setEvoMode('bruto_liq')" data-evomode="bruto_liq" class="evomode-btn rounded-md px-2.5 py-1 font-medium cursor-pointer">Bruto × Líquido</button>
+              <button onclick="setEvoMode('type')" data-evomode="type" class="evomode-btn rounded-md px-2.5 py-1 font-medium cursor-pointer">Novas × Repasse</button>
+              <button onclick="setEvoMode('bruto_liq')" data-evomode="bruto_liq" class="evomode-btn rounded-md px-2.5 py-1 font-medium cursor-pointer">Bruto × Caixa</button>
             </div>
             <div class="inline-flex rounded-lg border border-[var(--border)] bg-[var(--background)] p-0.5">
-              <button onclick="setEvoGran('auto')" data-evogran="auto" class="evogran-btn rounded-md px-2 py-1 font-medium cursor-pointer">Auto</button>
-              <button onclick="setEvoGran('day')" data-evogran="day" class="evogran-btn rounded-md px-2 py-1 font-medium cursor-pointer">Dia</button>
-              <button onclick="setEvoGran('month')" data-evogran="month" class="evogran-btn rounded-md px-2 py-1 font-medium cursor-pointer">Mês</button>
+              <button onclick="setEvoGran('auto')" data-evogran="auto" class="evogran-btn rounded-md px-2.5 py-1 font-medium cursor-pointer">Auto</button>
+              <button onclick="setEvoGran('day')" data-evogran="day" class="evogran-btn rounded-md px-2.5 py-1 font-medium cursor-pointer">Dia</button>
+              <button onclick="setEvoGran('month')" data-evogran="month" class="evogran-btn rounded-md px-2.5 py-1 font-medium cursor-pointer">Mês</button>
             </div>
           </div>
         </div>
-        <div id="evo-chart-container" class="w-full overflow-x-auto"></div>
+        <div class="evo-chart-wrap w-full">
+          <div id="evo-chart-container" class="w-full overflow-x-auto"></div>
+        </div>
       </div>
 
-      <!-- 2x2 Analytical Breakdowns -->
-      <div id="breakdown-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <!-- 3-Column Analytical Breakdowns (Balanced Grid without Fechado Por) -->
+      <div id="breakdown-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         <!-- Por Dentista -->
         <div id="card-bd-dentist" class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
-          <div class="flex items-center justify-between gap-2">
+          <div class="flex items-start justify-between gap-2">
             <div>
-              <h2 class="text-sm font-semibold">Faturamento por Dentista</h2>
-              <p class="text-xs text-[var(--muted-foreground)]">Clique em um nome para filtrar • Azul = Novas vendas</p>
+              <h2>Faturamento por Dentista</h2>
+              <p class="text-[var(--muted-foreground)]">Clique para filtrar • Roxo = Novas Vendas • Amarelo = Repasse do Cartão</p>
             </div>
-            <span class="breakdown-metric-pill rounded-full border border-[var(--border)] px-2 py-0.5 text-xs text-[var(--muted-foreground)]"></span>
+            <span class="breakdown-metric-pill shrink-0 rounded-full border border-[var(--border)] px-2 py-0.5 text-[var(--muted-foreground)]"></span>
           </div>
           <div id="breakdown-dentist" class="space-y-2.5"></div>
         </div>
 
         <!-- Por Forma de Pagamento -->
         <div id="card-bd-payment" class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
-          <div class="flex items-center justify-between gap-2">
+          <div class="flex items-start justify-between gap-2">
             <div>
-              <h2 class="text-sm font-semibold">Por Forma de Pagamento</h2>
-              <p class="text-xs text-[var(--muted-foreground)]">Resumo por meio de pagamento no período • Clique para filtrar</p>
+              <h2>Por Forma de Pagamento</h2>
+              <p class="text-[var(--muted-foreground)]">Resumo por meio de pagamento • Clique para filtrar</p>
             </div>
-            <span class="breakdown-metric-pill rounded-full border border-[var(--border)] px-2 py-0.5 text-xs text-[var(--muted-foreground)]"></span>
+            <span class="breakdown-metric-pill shrink-0 rounded-full border border-[var(--border)] px-2 py-0.5 text-[var(--muted-foreground)]"></span>
           </div>
           <div id="breakdown-payment" class="space-y-2.5"></div>
         </div>
 
         <!-- Por Origem -->
-        <div id="card-bd-origin" class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
-          <div class="flex items-center justify-between gap-2">
+        <div id="card-bd-origin" class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3 md:col-span-2 lg:col-span-1">
+          <div class="flex items-start justify-between gap-2">
             <div>
-              <h2 class="text-sm font-semibold">Por Origem do Paciente</h2>
-              <p class="text-xs text-[var(--muted-foreground)]">Particular, convênios e conversões • Clique para filtrar</p>
+              <h2>Por Origem do Paciente</h2>
+              <p class="text-[var(--muted-foreground)]">Particular, convênios e conversões • Clique para filtrar</p>
             </div>
-            <span class="breakdown-metric-pill rounded-full border border-[var(--border)] px-2 py-0.5 text-xs text-[var(--muted-foreground)]"></span>
+            <span class="breakdown-metric-pill shrink-0 rounded-full border border-[var(--border)] px-2 py-0.5 text-[var(--muted-foreground)]"></span>
           </div>
           <div id="breakdown-origin" class="space-y-2.5"></div>
         </div>
-
-        <!-- Por Fechado Por -->
-        <div id="card-bd-closedBy" class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <h2 class="text-sm font-semibold">Por Fechado Por (Comercial)</h2>
-              <p class="text-xs text-[var(--muted-foreground)]">Destaque para novas vendas fechadas • Clique para filtrar</p>
-            </div>
-            <span class="breakdown-metric-pill rounded-full border border-[var(--border)] px-2 py-0.5 text-xs text-[var(--muted-foreground)]"></span>
-          </div>
-          <div id="breakdown-closedBy" class="space-y-2.5"></div>
-        </div>
       </div>
 
-      <!-- Footnote on Líquido -->
-      <p id="overview-liq-footnote" class="text-xs text-[var(--muted-foreground)] px-1">
-        * <strong>Valor Bruto</strong> = Valor Pago + A Receber (corresponde ao Total Dia da planilha). <strong>Valor Líquido</strong> = coluna Líquido (já descontando taxas de maquininha/repasse; registrada na planilha a partir de Jan/2026 — para períodos de 2024 e 2025 exibe o Valor Pago).
+      <!-- Footnote on Caixa -->
+      <p id="overview-liq-footnote" class="text-[var(--muted-foreground)] px-1">
+        * <strong>Valor Bruto</strong> = Valor Pago + A Receber (corresponde ao Total Dia da planilha). <strong>Caixa</strong> = coluna Líquido (já descontando taxas de maquininha/repasse; registrada na planilha a partir de Jan/2026 — para períodos de 2024 e 2025 exibe o Valor Pago).
       </p>
     </div>
 
@@ -495,17 +535,17 @@
           <div class="flex flex-wrap items-center gap-2 text-xs">
             <label class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 cursor-pointer select-none">
               <input type="checkbox" id="chk-yr-2024" checked onchange="renderCompare()" class="accent-[var(--primary)]" />
-              <span class="h-2.5 w-2.5 rounded-sm" style="background:#94a3b8"></span>
+              <span class="h-2.5 w-2.5 rounded-sm" style="background:#7D6B91"></span>
               <span class="font-medium">2024</span>
             </label>
             <label class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 cursor-pointer select-none">
               <input type="checkbox" id="chk-yr-2025" checked onchange="renderCompare()" class="accent-[var(--primary)]" />
-              <span class="h-2.5 w-2.5 rounded-sm" style="background:#f59e0b"></span>
+              <span class="h-2.5 w-2.5 rounded-sm border" style="background:#F9E79F; border-color:#DFC45E"></span>
               <span class="font-medium">2025</span>
             </label>
             <label class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 cursor-pointer select-none">
               <input type="checkbox" id="chk-yr-2026" checked onchange="renderCompare()" class="accent-[var(--primary)]" />
-              <span class="h-2.5 w-2.5 rounded-sm" style="background:#0ea5e9"></span>
+              <span class="h-2.5 w-2.5 rounded-sm" style="background:#66CDAA"></span>
               <span class="font-medium">2026</span>
             </label>
           </div>
@@ -513,7 +553,7 @@
 
         <!-- Comparison Presets + Metric Picker -->
         <div class="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-[var(--border)]">
-          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5">
             <span class="text-[var(--muted-foreground)] mr-1">Janela:</span>
             <button data-cwin="filter" onclick="setCompareWindow('filter')" class="cwin-btn rounded-lg border border-[var(--border)] px-2.5 py-1 font-medium cursor-pointer">Mesmo período do filtro</button>
             <button data-cwin="full_month" onclick="setCompareWindow('full_month')" class="cwin-btn rounded-lg border border-[var(--border)] px-2.5 py-1 font-medium cursor-pointer">Mês inteiro do filtro</button>
@@ -521,16 +561,16 @@
             <button data-cwin="apr_dec" onclick="setCompareWindow('apr_dec')" class="cwin-btn rounded-lg border border-[var(--border)] px-2.5 py-1 font-medium cursor-pointer">Abr–Dez (detalhado em todos os anos)</button>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-2">
             <select id="compare-metric" onchange="renderCompare()"
-              class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 text-xs font-medium text-[var(--foreground)] cursor-pointer">
+              class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 font-medium text-[var(--foreground)] cursor-pointer">
               <option value="bruto">Métrica: Faturamento Bruto</option>
-              <option value="novas">Métrica: Novas Vendas (Azuis)</option>
-              <option value="prev">Métrica: Recebimentos Anteriores</option>
-              <option value="pago">Métrica: Valor Pago (Caixa Bruto)</option>
-              <option id="opt-compare-liquido" value="liquido">Métrica: Valor Líquido / Caixa</option>
+              <option value="novas">Métrica: Novas Vendas</option>
+              <option value="prev">Métrica: Repasse do Cartão</option>
+              <option value="pago">Métrica: Valor Pago</option>
+              <option id="opt-compare-liquido" value="liquido">Métrica: Caixa</option>
             </select>
-            <label id="compare-planos-wrap" class="inline-flex items-center gap-1.5 text-xs text-[var(--muted-foreground)] cursor-pointer select-none">
+            <label id="compare-planos-wrap" class="inline-flex items-center gap-1.5 text-[var(--muted-foreground)] cursor-pointer select-none">
               <input type="checkbox" id="chk-include-planos" checked onchange="renderCompare()" class="accent-[var(--primary)]" />
               <span>Incluir Planos (Convênios)</span>
             </label>
@@ -545,16 +585,16 @@
       <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
         <div class="xl:col-span-5 rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
           <div>
-            <h3 class="text-sm font-semibold">Período Comparado por Categoria</h3>
-            <p class="text-xs text-[var(--muted-foreground)]">Bruto, Novas Vendas, Recebimentos Anteriores e Caixa no mesmo intervalo</p>
+            <h3>Período Comparado por Categoria</h3>
+            <p class="text-[var(--muted-foreground)]">Bruto, Novas Vendas, Repasse do Cartão e Caixa no mesmo intervalo</p>
           </div>
           <div id="compare-category-chart" class="w-full overflow-x-auto"></div>
         </div>
 
         <div class="xl:col-span-7 rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
           <div>
-            <h3 class="text-sm font-semibold">Evolução Mês a Mês — 2024 × 2025 × 2026</h3>
-            <p id="compare-monthly-sub" class="text-xs text-[var(--muted-foreground)]">Respeitando os filtros ativos (Dentista, Forma de pagamento, Origem, Fechado por)</p>
+            <h3>Evolução Mês a Mês — 2024 × 2025 × 2026</h3>
+            <p id="compare-monthly-sub" class="text-[var(--muted-foreground)]">Respeitando os filtros ativos (Dentista, Forma de pagamento, Origem, Fechado por)</p>
           </div>
           <div id="compare-monthly-chart" class="w-full overflow-x-auto"></div>
         </div>
@@ -564,34 +604,34 @@
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div id="compare-card-dentist" class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
           <div>
-            <h3 class="text-sm font-semibold">Comparativo por Dentista (mesmo período)</h3>
-            <p class="text-xs text-[var(--muted-foreground)]">Variação percentual 2026 vs 2025</p>
+            <h3>Comparativo por Dentista (mesmo período)</h3>
+            <p class="text-[var(--muted-foreground)]">Variação percentual 2026 vs 2025</p>
           </div>
           <div id="compare-table-dentist" class="overflow-x-auto"></div>
         </div>
         <div id="compare-card-origin" class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
           <div>
-            <h3 class="text-sm font-semibold">Comparativo por Origem &amp; Forma de Pagamento</h3>
-            <p class="text-xs text-[var(--muted-foreground)]">Evolução por canal no mesmo período</p>
+            <h3>Comparativo por Origem &amp; Forma de Pagamento</h3>
+            <p class="text-[var(--muted-foreground)]">Evolução por canal no mesmo período</p>
           </div>
           <div id="compare-table-origin" class="overflow-x-auto"></div>
         </div>
       </div>
 
-      <p id="compare-note-2024" class="text-xs text-[var(--muted-foreground)] px-1"></p>
+      <p id="compare-note-2024" class="text-[var(--muted-foreground)] px-1"></p>
     </div>
 
     <!-- ==================== TAB 4: LANÇAMENTOS (TABELA) ==================== -->
     <div id="view-records" class="tab-view hidden space-y-4">
       <!-- Table Toolbar -->
       <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3.5 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-1.5 text-xs">
+        <div class="flex flex-wrap items-center gap-1.5">
           <button onclick="setSubColorFilter('all')" data-sc="all" class="sc-btn rounded-lg border border-[var(--border)] px-2.5 py-1.5 font-medium cursor-pointer">Todos</button>
           <button onclick="setSubColorFilter('B')" data-sc="B" class="sc-btn rounded-lg border border-[var(--border)] px-2.5 py-1.5 font-medium cursor-pointer flex items-center gap-1.5">
-            <span class="h-2.5 w-2.5 rounded-full bg-sky-500"></span>Novas Vendas (Azuis)
+            <span class="h-2.5 w-2.5 rounded-full" style="background:#66CDAA"></span>Novas Vendas
           </button>
           <button id="sc-btn-prev" onclick="setSubColorFilter('prev')" data-sc="prev" class="sc-btn rounded-lg border border-[var(--border)] px-2.5 py-1.5 font-medium cursor-pointer flex items-center gap-1.5">
-            <span class="h-2.5 w-2.5 rounded-full bg-yellow-400"></span>Receb. Anteriores (Cartão + Boleto)
+            <span class="h-2.5 w-2.5 rounded-full border" style="background:#F9E79F; border-color:#DFC45E"></span>Repasse do Cartão
           </button>
           <button id="sc-btn-y" onclick="setSubColorFilter('Y')" data-sc="Y" class="sc-btn rounded-lg border border-[var(--border)] px-2.5 py-1.5 font-medium cursor-pointer">Só Cartão</button>
           <button id="sc-btn-w" onclick="setSubColorFilter('W')" data-sc="W" class="sc-btn rounded-lg border border-[var(--border)] px-2.5 py-1.5 font-medium cursor-pointer">Só Boleto</button>
@@ -604,9 +644,9 @@
               <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
             </svg>
             <input id="search-patient" type="text" placeholder="Buscar paciente..." oninput="onSearchPatient()"
-              class="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] pl-8 pr-3 py-1.5 text-xs text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
+              class="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] pl-8 pr-3 py-1.5 text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
           </div>
-          <button id="btn-export-csv" onclick="exportFilteredCSV()" class="shrink-0 inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 text-xs font-medium hover:border-[var(--primary)] cursor-pointer">
+          <button id="btn-export-csv" onclick="exportFilteredCSV()" class="shrink-0 inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 font-medium hover:border-[var(--primary)] cursor-pointer">
             <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" /></svg>
             <span>CSV</span>
           </button>
@@ -614,12 +654,12 @@
       </div>
 
       <!-- Summary Strip for Filtered Table -->
-      <div id="table-summary-bar" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs"></div>
+      <div id="table-summary-bar" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5"></div>
 
       <!-- Table -->
       <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] overflow-hidden">
         <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-xs">
+          <table class="w-full text-left border-collapse">
             <thead>
               <tr class="border-b border-[var(--border)] bg-[var(--background)]/70 text-[var(--muted-foreground)]">
                 <th class="py-2.5 px-3 font-medium cursor-pointer hover:text-[var(--foreground)] whitespace-nowrap" onclick="sortTable('date')">Data <span id="sort-date"></span></th>
@@ -627,7 +667,7 @@
                 <th class="py-2.5 px-3 font-medium cursor-pointer hover:text-[var(--foreground)]" onclick="sortTable('patient')">Paciente <span id="sort-patient"></span></th>
                 <th id="th-rec-vf" class="py-2.5 px-3 font-medium text-right cursor-pointer hover:text-[var(--foreground)] whitespace-nowrap" onclick="sortTable('vf')">V. Fechado <span id="sort-vf"></span></th>
                 <th id="th-rec-bruto" class="py-2.5 px-3 font-medium text-right cursor-pointer hover:text-[var(--foreground)] whitespace-nowrap" onclick="sortTable('bruto')">Valor Bruto <span id="sort-bruto"></span></th>
-                <th id="th-rec-liq" class="py-2.5 px-3 font-medium text-right cursor-pointer hover:text-[var(--foreground)] whitespace-nowrap" onclick="sortTable('liq')">Valor Líquido <span id="sort-liq"></span></th>
+                <th id="th-rec-liq" class="py-2.5 px-3 font-medium text-right cursor-pointer hover:text-[var(--foreground)] whitespace-nowrap" onclick="sortTable('liq')">Caixa <span id="sort-liq"></span></th>
                 <th class="py-2.5 px-3 font-medium text-right whitespace-nowrap">A Receber</th>
                 <th class="py-2.5 px-3 font-medium whitespace-nowrap">Dentista</th>
                 <th class="py-2.5 px-3 font-medium whitespace-nowrap">Forma Pgto.</th>
@@ -964,14 +1004,13 @@
                   <label class="flex items-center gap-2 cursor-pointer select-none"><input id="perm-sec-byDentist" type="checkbox" class="accent-[var(--primary)]" /><span>Ranking por Dentista</span></label>
                   <label class="flex items-center gap-2 cursor-pointer select-none"><input id="perm-sec-byPayment" type="checkbox" class="accent-[var(--primary)]" /><span>Por Forma de Pagamento</span></label>
                   <label class="flex items-center gap-2 cursor-pointer select-none"><input id="perm-sec-byOrigin" type="checkbox" class="accent-[var(--primary)]" /><span>Por Origem do Paciente</span></label>
-                  <label class="flex items-center gap-2 cursor-pointer select-none"><input id="perm-sec-byClosedBy" type="checkbox" class="accent-[var(--primary)]" /><span>Por Fechado Por</span></label>
                 </div>
 
                 <!-- Valores & Ações -->
                 <div class="space-y-1.5">
                   <div class="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Valores e Privacidade</div>
                   <label class="flex items-center gap-2 cursor-pointer select-none"><input id="perm-met-bruto" type="checkbox" class="accent-[var(--primary)]" /><span>Exibir Valor Bruto / Fechado</span></label>
-                  <label class="flex items-center gap-2 cursor-pointer select-none"><input id="perm-met-liquido" type="checkbox" class="accent-[var(--primary)]" /><span>Exibir Valor Líquido e Taxas</span></label>
+                  <label class="flex items-center gap-2 cursor-pointer select-none"><input id="perm-met-liquido" type="checkbox" class="accent-[var(--primary)]" /><span>Exibir Caixa (Valor Líquido e Taxas)</span></label>
                   <label class="flex items-center gap-2 cursor-pointer select-none"><input id="perm-met-patients" type="checkbox" class="accent-[var(--primary)]" /><span>Exibir Nomes dos Pacientes</span></label>
                   <label class="flex items-center gap-2 cursor-pointer select-none"><input id="perm-met-csv" type="checkbox" class="accent-[var(--primary)]" /><span>Permitir Exportar CSV</span></label>
                   <label class="flex items-center gap-2 cursor-pointer select-none"><input id="perm-met-share" type="checkbox" class="accent-[var(--primary)]" /><span>Permitir Resumo WhatsApp</span></label>
@@ -1520,6 +1559,23 @@ function getUniqueValues(field) {
     .map(e => e[0]);
 }
 
+function isPlanosRecord(r) {
+  if (!r) return false;
+  if (r.color === 'P') return true;
+  const p = normText(r.patient);
+  return p === 'planos' || p === 'planos (convenios)' || p === 'plano';
+}
+
+function isConversaoOrigin(origin) {
+  const o = normText(origin);
+  return o === 'assim' || o === 'amil' || o === 'sulamerica' || o === 'sul america'
+    || o.includes('assim') || o.includes('amil') || o.includes('sulamerica') || o.includes('sul america');
+}
+
+function isConversaoRecord(r) {
+  return Boolean(r && isConversaoOrigin(r.origin) && (Number(r.vp) || 0) > 0);
+}
+
 function matchesDimensionalFilters(r, ignoreField = null) {
   if (ignoreField !== 'dentist' && state.dentists.size > 0 && !state.dentists.has(r.dentist)) return false;
   if (ignoreField !== 'payment' && state.payments.size > 0 && !state.payments.has(r.payment)) return false;
@@ -1528,17 +1584,28 @@ function matchesDimensionalFilters(r, ignoreField = null) {
   if (ignoreField !== 'type') {
     if (state.typeFilter === 'blue' && r.color !== 'B') return false;
     if (state.typeFilter === 'prev' && r.color !== 'W' && r.color !== 'Y') return false;
-    if (state.typeFilter === 'planos' && r.color !== 'P') return false;
+    if (state.typeFilter === 'planos' && !isPlanosRecord(r)) return false;
+    if (state.typeFilter === 'conversao' && !isConversaoRecord(r)) return false;
   }
   return true;
 }
 
 function getFilteredRecords(customStart = state.dateStart, customEnd = state.dateEnd, ignoreField = null) {
-  return ALL_RECORDS.filter(r => {
+  const filtered = ALL_RECORDS.filter(r => {
     if (customStart && r.date < customStart) return false;
     if (customEnd && r.date > customEnd) return false;
     return matchesDimensionalFilters(r, ignoreField);
   });
+  // When "Conversão" filter is active, display strictly the paid values (vp) for Assim, Amil & SulAmérica
+  if (ignoreField !== 'type' && state.typeFilter === 'conversao') {
+    return filtered.map(r => ({
+      ...r,
+      bruto: r.vp,
+      vf: r.vp,
+      ar: 0
+    }));
+  }
+  return filtered;
 }
 
 function hasAnyDimFilter() {
@@ -1563,15 +1630,15 @@ function computeStats(rows) {
       liqTrackedRows++;
       if (r.vp > 0) { feeBase += r.vp; feeLiq += r.liq; }
     }
-    if (r.color === 'B') {
+    if (isPlanosRecord(r)) {
+      planosVal += r.bruto;
+      planosCnt++;
+    } else if (r.color === 'B') {
       novasVal += r.vf > 0 ? r.vf : r.bruto;
       novasCnt++;
       novasPago += r.vp;
       novasLiq += r.liq;
       novasAr += r.ar;
-    } else if (r.color === 'P') {
-      planosVal += r.bruto;
-      planosCnt++;
     } else {
       prevVal += r.bruto;
       prevCnt++;
@@ -2030,7 +2097,7 @@ function applySessionVisibility() {
   const btnPlanos = document.getElementById('type-btn-planos');
   const prevLbl = document.getElementById('type-prev-label');
   if (btnPlanos) btnPlanos.classList.remove('hidden');
-  if (prevLbl) prevLbl.textContent = isBwb ? 'Linhas Brancas' : 'Receb. Ant.';
+  if (prevLbl) prevLbl.textContent = isBwb ? 'Linhas Brancas' : 'Repasse do Cartão';
 }
 
 function renderChrome() {
@@ -2077,7 +2144,8 @@ function renderChrome() {
 
   // Breakdown pills
   document.querySelectorAll('.breakdown-metric-pill').forEach(el => {
-    el.textContent = state.metricMode === 'bruto' ? 'Valor Bruto' : 'Valor Líquido';
+    if (state.typeFilter === 'conversao') el.textContent = 'Valores Pagos';
+    else el.textContent = state.metricMode === 'bruto' ? 'Valor Bruto' : 'Caixa';
   });
 
   // Active filter count & chips
@@ -2099,8 +2167,13 @@ function renderChrome() {
       for (const v of state.origins) chips.push({ lbl: `Origem: ${v}`, fn: `toggleSetItem('origins','${v.replace(/'/g,"\\'")}')` });
       for (const v of state.closedBy) chips.push({ lbl: `Fechado: ${v}`, fn: `toggleSetItem('closedBy','${v.replace(/'/g,"\\'")}')` });
       if (state.typeFilter !== 'all') {
-        const map = { blue: 'Só Novas Vendas (Azuis)', prev: 'Só Receb. Anteriores', planos: 'Só Planos' };
-        chips.push({ lbl: map[state.typeFilter], fn: `setTypeFilter('all')` });
+        const map = {
+          blue: 'Só Novas Vendas',
+          prev: 'Só Repasse do Cartão',
+          planos: 'Só Planos',
+          conversao: 'Conversão: Assim • Amil • SulAmérica (Pagos)'
+        };
+        chips.push({ lbl: map[state.typeFilter] || state.typeFilter, fn: `setTypeFilter('all')` });
       }
       chipsEl.classList.remove('hidden');
       chipsEl.innerHTML = chips.map(c => `
@@ -2124,7 +2197,8 @@ function renderOverview() {
   const met = perms.metrics || {};
   const showBruto = met.showBruto !== false;
   const showLiq = Boolean(met.showLiquido);
-  const isBwb = !SESSION.isAdmin && profile.scope?.mode === 'blue_white_boleto';
+  const isBwb = !SESSION.isAdmin && (profile.scope?.mode === 'blue_white_boleto' || profile.scope?.mode === 'blue_white');
+  const isConversao = state.typeFilter === 'conversao';
 
   const rows = getFilteredRecords();
   const st = computeStats(rows);
@@ -2140,6 +2214,7 @@ function renderOverview() {
     <span class="font-medium text-[var(--foreground)]">Período: ${fmtDateBR(state.dateStart)} a ${fmtDateBR(state.dateEnd)}</span>
     <span>•</span>
     <span class="tabular-nums">${st.count.toLocaleString('pt-BR')} lançamentos filtrados</span>
+    ${isConversao ? `<span>•</span><span class="font-medium" style="color:#6C5B7B;">Conversão (Valores Pagos — Assim, Amil, SulAmérica)</span>` : ''}
     ${prevRange && prevRows.length > 0 ? `<span>•</span><span>Comparando deltas com ${prevRange.desc}</span>` : ''}
   `;
   const jumpCmp = document.getElementById('btn-jump-compare');
@@ -2155,19 +2230,19 @@ function renderOverview() {
 
     if (showBruto) {
       cards.push(`
-        <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between gap-2.5">
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between gap-2.5" style="border-top: 3px solid #7D6B91;">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-medium text-[var(--muted-foreground)]">Faturamento Bruto</span>
-            <span class="rounded-md bg-[var(--background)] border border-[var(--border)] px-1.5 py-0.5 text-[11px] text-[var(--muted-foreground)]">Pago + A receber</span>
+            <h3 class="kpi-title">${isConversao ? 'Conversão (Pagos)' : 'Faturamento Bruto'}</h3>
+            <span class="rounded-md bg-[var(--background)] border border-[var(--border)] px-1.5 py-0.5 text-[var(--muted-foreground)]">${isConversao ? 'Somente pagos' : 'Pago + A receber'}</span>
           </div>
           <div>
-            <div class="text-2xl font-bold tracking-tight tabular-nums">${fmtBRL(st.bruto)}</div>
+            <div class="kpi-number font-bold tracking-tight tabular-nums">${fmtBRL(st.bruto)}</div>
             <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
               ${prevRows.length > 0 ? getDeltaBadge(st.bruto, prevSt.bruto, prevLbl) : ''}
-              <span class="text-xs text-[var(--muted-foreground)] tabular-nums">${st.count} lanç.</span>
+              <span class="text-[var(--muted-foreground)] tabular-nums">${st.count} lanç.</span>
             </div>
           </div>
-          <div class="pt-2 border-t border-[var(--border)]/70 flex items-center justify-between text-xs text-[var(--muted-foreground)] tabular-nums">
+          <div class="pt-2 border-t border-[var(--border)]/70 flex flex-wrap items-center justify-between gap-1 text-[var(--muted-foreground)] tabular-nums">
             <span>Pago bruto: <strong class="text-[var(--foreground)]">${fmtBRL(st.pago)}</strong></span>
             <span>A receber: <strong class="text-[var(--foreground)]">${fmtBRL(st.ar)}</strong></span>
           </div>
@@ -2177,19 +2252,19 @@ function renderOverview() {
 
     if (showLiq) {
       cards.push(`
-        <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between gap-2.5">
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between gap-2.5" style="border-top: 3px solid #7D6B91;">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-medium text-[var(--muted-foreground)]">Valor Líquido (Caixa Real)</span>
-            <span class="rounded-md bg-[var(--background)] border border-[var(--border)] px-1.5 py-0.5 text-[11px] text-[var(--muted-foreground)]">${st.hasRealLiq ? 'Pós-taxas' : 'Valor Pago'}</span>
+            <h3 class="kpi-title">Caixa</h3>
+            <span class="rounded-md bg-[var(--background)] border border-[var(--border)] px-1.5 py-0.5 text-[var(--muted-foreground)]">${st.hasRealLiq ? 'Pós-taxas' : 'Valor Pago'}</span>
           </div>
           <div>
-            <div class="text-2xl font-bold tracking-tight tabular-nums">${fmtBRL(st.liq)}</div>
+            <div class="kpi-number font-bold tracking-tight tabular-nums">${fmtBRL(st.liq)}</div>
             <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
               ${prevRows.length > 0 ? getDeltaBadge(st.liq, prevSt.liq, prevLbl) : ''}
-              ${st.hasRealLiq && st.fees > 0 ? `<span class="text-xs text-[var(--muted-foreground)] tabular-nums">Taxas: -${fmtBRL(st.fees)} (${fmtPct(st.feePct)})</span>` : ''}
+              ${st.hasRealLiq && st.fees > 0 ? `<span class="text-[var(--muted-foreground)] tabular-nums">Taxas: -${fmtBRL(st.fees)} (${fmtPct(st.feePct)})</span>` : ''}
             </div>
           </div>
-          <div class="pt-2 border-t border-[var(--border)]/70 flex items-center justify-between text-xs text-[var(--muted-foreground)] tabular-nums">
+          <div class="pt-2 border-t border-[var(--border)]/70 flex flex-wrap items-center justify-between gap-1 text-[var(--muted-foreground)] tabular-nums">
             <span>Caixa s/ bruto: <strong class="text-[var(--foreground)]">${st.bruto > 0 ? fmtPct((st.liq / st.bruto)*100) : '0%'}</strong></span>
             <span>${st.hasRealLiq ? 'Col. Líquido' : 'Base 2024–25'}</span>
           </div>
@@ -2198,22 +2273,22 @@ function renderOverview() {
     }
 
     cards.push(`
-      <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between gap-2.5" style="border-top: 3px solid #0ea5e9;">
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between gap-2.5" style="border-top: 3px solid #66CDAA;">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-medium text-[var(--muted-foreground)] flex items-center gap-1.5">
-            <span class="h-2.5 w-2.5 rounded-full bg-sky-500 inline-block"></span>
-            Novas Vendas (Azuis)
-          </span>
-          <span class="badge-blue rounded-md px-1.5 py-0.5 text-[11px] font-medium tabular-nums">${fmtPct(pctNovas)}</span>
+          <h3 class="kpi-title flex items-center gap-1.5">
+            <span class="h-2.5 w-2.5 rounded-full inline-block shrink-0" style="background:#66CDAA;"></span>
+            Novas Vendas
+          </h3>
+          <span class="badge-blue rounded-md px-1.5 py-0.5 font-medium tabular-nums">${fmtPct(pctNovas)}</span>
         </div>
         <div>
-          <div class="text-2xl font-bold tracking-tight tabular-nums">${fmtBRL(st.novasVal)}</div>
+          <div class="kpi-number font-bold tracking-tight tabular-nums">${fmtBRL(st.novasVal)}</div>
           <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
             ${prevRows.length > 0 ? getDeltaBadge(st.novasVal, prevSt.novasVal, prevLbl) : ''}
-            <span class="text-xs text-[var(--muted-foreground)] tabular-nums">${st.novasCnt} vendas</span>
+            <span class="text-[var(--muted-foreground)] tabular-nums">${st.novasCnt} vendas</span>
           </div>
         </div>
-        <div class="pt-2 border-t border-[var(--border)]/70 flex items-center justify-between text-xs text-[var(--muted-foreground)] tabular-nums">
+        <div class="pt-2 border-t border-[var(--border)]/70 flex flex-wrap items-center justify-between gap-1 text-[var(--muted-foreground)] tabular-nums">
           <span>Ticket médio: <strong class="text-[var(--foreground)]">${fmtBRL(st.ticketNovas)}</strong></span>
           <span>Pago na hora: <strong class="text-[var(--foreground)]">${fmtBRL(st.novasPago)}</strong></span>
         </div>
@@ -2221,25 +2296,25 @@ function renderOverview() {
     `);
 
     cards.push(`
-      <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between gap-2.5" style="border-top: 3px solid #eab308;">
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between gap-2.5" style="border-top: 3px solid #DFC45E;">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-medium text-[var(--muted-foreground)] flex items-center gap-1.5">
-            <span class="h-2.5 w-2.5 rounded-full ${isBwb ? 'bg-slate-400' : 'bg-yellow-400'} inline-block"></span>
-            ${isBwb ? 'Linhas Brancas' : 'Receb. Anteriores'}
-          </span>
-          <span class="${isBwb ? 'badge-white' : 'badge-yellow'} rounded-md px-1.5 py-0.5 text-[11px] font-medium tabular-nums">${fmtPct(pctPrev)}</span>
+          <h3 class="kpi-title flex items-center gap-1.5">
+            <span class="h-2.5 w-2.5 rounded-full inline-block shrink-0 border" style="background:${isBwb ? '#B0B8C4' : '#F9E79F'}; border-color:${isBwb ? '#94A3B8' : '#DFC45E'};"></span>
+            ${isBwb ? 'Linhas Brancas' : 'Repasse do Cartão'}
+          </h3>
+          <span class="${isBwb ? 'badge-white' : 'badge-yellow'} rounded-md px-1.5 py-0.5 font-medium tabular-nums">${fmtPct(pctPrev)}</span>
         </div>
         <div>
-          <div class="text-2xl font-bold tracking-tight tabular-nums">${fmtBRL(st.prevVal)}</div>
+          <div class="kpi-number font-bold tracking-tight tabular-nums">${fmtBRL(st.prevVal)}</div>
           <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
             ${prevRows.length > 0 ? getDeltaBadge(st.prevVal, prevSt.prevVal, prevLbl) : ''}
-            <span class="text-xs text-[var(--muted-foreground)] tabular-nums">${st.prevCnt} receb.</span>
+            <span class="text-[var(--muted-foreground)] tabular-nums">${st.prevCnt} itens</span>
           </div>
         </div>
-        <div class="pt-2 border-t border-[var(--border)]/70 flex items-center justify-between text-xs text-[var(--muted-foreground)] tabular-nums">
+        <div class="pt-2 border-t border-[var(--border)]/70 flex flex-wrap items-center justify-between gap-1 text-[var(--muted-foreground)] tabular-nums">
           ${isBwb
-            ? `<span>⚪ Linhas brancas: <strong class="text-[var(--foreground)]">${st.whiteCnt} itens</strong></span><span>${fmtBRL(st.whiteVal)}</span>`
-            : `<span>🟡 Cartão: <strong class="text-[var(--foreground)]">${fmtBRLShort(st.yellowVal)}</strong></span><span>⚪ Boleto: <strong class="text-[var(--foreground)]">${fmtBRLShort(st.whiteVal)}</strong></span>`
+            ? `<span>Linhas brancas: <strong class="text-[var(--foreground)]">${st.whiteCnt} itens</strong></span><span>${fmtBRL(st.whiteVal)}</span>`
+            : `<span>Cartão: <strong class="text-[var(--foreground)]">${fmtBRLShort(st.yellowVal)}</strong></span><span>Boleto/Outros: <strong class="text-[var(--foreground)]">${fmtBRLShort(st.whiteVal)}</strong></span>`
           }
         </div>
       </div>
@@ -2251,21 +2326,21 @@ function renderOverview() {
       const prevCSt = computeCommissionStats(prevRows, profile.commission);
       cards.push(`
         <div onclick="if(getAllowedTabs().includes('commissions')) switchTab('commissions')"
-          class="rounded-xl border border-emerald-500/40 bg-emerald-500/8 p-4 flex flex-col justify-between gap-2.5 cursor-pointer hover:border-emerald-500 transition" style="border-top: 3px solid #10b981;">
+          class="rounded-xl border bg-[var(--card)] p-4 flex flex-col justify-between gap-2.5 cursor-pointer transition" style="border-color: rgba(125,107,145,0.45); border-top: 3px solid #7D6B91;">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-medium text-[var(--muted-foreground)]">Minha Comissão</span>
-            <span class="badge-planos rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums">${fmtRate(cSt.rate)}</span>
+            <h3 class="kpi-title">Minha Comissão</h3>
+            <span class="badge-planos rounded-md px-1.5 py-0.5 font-semibold tabular-nums">${fmtRate(cSt.rate)}</span>
           </div>
           <div>
-            <div class="text-2xl font-bold tracking-tight tabular-nums text-emerald-600 dark:text-emerald-400">${fmtBRL(cSt.totalComm)}</div>
+            <div class="kpi-number font-bold tracking-tight tabular-nums" style="color:#5B4A6D;">${fmtBRL(cSt.totalComm)}</div>
             <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
               ${prevRows.length > 0 ? getDeltaBadge(cSt.totalComm, prevCSt.totalComm, prevLbl) : ''}
-              <span class="text-xs text-[var(--muted-foreground)] tabular-nums">Base: ${fmtBRLShort(cSt.totalBase)}</span>
+              <span class="text-[var(--muted-foreground)] tabular-nums">Base: ${fmtBRLShort(cSt.totalBase)}</span>
             </div>
           </div>
-          <div class="pt-2 border-t border-emerald-500/20 flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+          <div class="pt-2 border-t border-[var(--border)]/70 flex items-center justify-between text-[var(--muted-foreground)]">
             <span class="truncate">${COMM_BASE_LABELS[cSt.baseMode] || 'Valor Pago'}</span>
-            <span class="text-emerald-600 dark:text-emerald-400 font-medium shrink-0">Detalhes →</span>
+            <span class="font-medium shrink-0" style="color:#6C5B7B;">Detalhes →</span>
           </div>
         </div>
       `);
@@ -2288,59 +2363,59 @@ function renderOverview() {
 
     document.getElementById('composition-total').textContent = `Total: ${fmtBRL(st.bruto)}`;
     document.getElementById('composition-bar').innerHTML = `
-      ${pB > 0 ? `<div onclick="setTypeFilter(state.typeFilter==='blue'?'all':'blue')" style="width:${pB}%; background:#0ea5e9" class="h-full cursor-pointer hover:opacity-85 transition" title="Novas Vendas (Azuis): ${fmtBRL(st.novasVal)}"></div>` : ''}
-      ${pY > 0 ? `<div onclick="setTypeFilter(state.typeFilter==='prev'?'all':'prev')" style="width:${pY}%; background:#eab308" class="h-full cursor-pointer hover:opacity-85 transition" title="Receb. Anteriores (Cartão): ${fmtBRL(st.yellowVal)}"></div>` : ''}
-      ${pW > 0 ? `<div onclick="setTypeFilter(state.typeFilter==='prev'?'all':'prev')" style="width:${pW}%; background:#94a3b8" class="h-full cursor-pointer hover:opacity-85 transition" title="Receb. Anteriores (Boleto): ${fmtBRL(st.whiteVal)}"></div>` : ''}
-      ${pP > 0 ? `<div onclick="setTypeFilter(state.typeFilter==='planos'?'all':'planos')" style="width:${pP}%; background:#10b981" class="h-full cursor-pointer hover:opacity-85 transition" title="Planos (Convênios): ${fmtBRL(st.planosVal)}"></div>` : ''}
+      ${pB > 0 ? `<div onclick="setTypeFilter(state.typeFilter==='blue'?'all':'blue')" style="width:${pB}%; background:#66CDAA" class="h-full cursor-pointer hover:opacity-85 transition" title="Novas Vendas: ${fmtBRL(st.novasVal)}"></div>` : ''}
+      ${pY > 0 ? `<div onclick="setTypeFilter(state.typeFilter==='prev'?'all':'prev')" style="width:${pY}%; background:#F9E79F" class="h-full cursor-pointer hover:opacity-85 transition" title="Repasse do Cartão: ${fmtBRL(st.yellowVal)}"></div>` : ''}
+      ${pW > 0 ? `<div onclick="setTypeFilter(state.typeFilter==='prev'?'all':'prev')" style="width:${pW}%; background:#B8C0CC" class="h-full cursor-pointer hover:opacity-85 transition" title="Boleto / Outros: ${fmtBRL(st.whiteVal)}"></div>` : ''}
+      ${pP > 0 ? `<div onclick="setTypeFilter(state.typeFilter==='planos'?'all':'planos')" style="width:${pP}%; background:#7D6B91" class="h-full cursor-pointer hover:opacity-85 transition" title="Planos (Convênios): ${fmtBRL(st.planosVal)}"></div>` : ''}
     `;
     const legendItems = [
-      `<button onclick="setTypeFilter(state.typeFilter==='blue'?'all':'blue')" class="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--background)]/60 px-3 py-2 text-left hover:border-sky-500 transition cursor-pointer">
+      `<button onclick="setTypeFilter(state.typeFilter==='blue'?'all':'blue')" class="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--background)]/70 px-3 py-2 text-left hover:border-[var(--aqua)] transition cursor-pointer">
         <div class="flex items-center gap-2 min-w-0">
-          <span class="h-2.5 w-2.5 rounded-full bg-sky-500 shrink-0"></span>
+          <span class="h-2.5 w-2.5 rounded-full shrink-0" style="background:#66CDAA;"></span>
           <div class="truncate">
-            <div class="font-medium truncate">Novas Vendas (Azuis)</div>
-            <div class="text-[11px] text-[var(--muted-foreground)]">${st.novasCnt} vendas • ${fmtPct(pB)}</div>
+            <div class="font-medium truncate">Novas Vendas</div>
+            <div class="text-[var(--muted-foreground)]">${st.novasCnt} vendas • ${fmtPct(pB)}</div>
           </div>
         </div>
         <span class="font-semibold tabular-nums ml-2">${fmtBRLShort(st.novasVal)}</span>
       </button>`
     ];
     if (!isBwb || st.yellowCnt > 0) {
-      legendItems.push(`<button onclick="setTypeFilter(state.typeFilter==='prev'?'all':'prev')" class="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--background)]/60 px-3 py-2 text-left hover:border-yellow-500 transition cursor-pointer">
+      legendItems.push(`<button onclick="setTypeFilter(state.typeFilter==='prev'?'all':'prev')" class="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--background)]/70 px-3 py-2 text-left hover:border-[var(--butter-border)] transition cursor-pointer">
         <div class="flex items-center gap-2 min-w-0">
-          <span class="h-2.5 w-2.5 rounded-full bg-yellow-400 shrink-0"></span>
+          <span class="h-2.5 w-2.5 rounded-full shrink-0 border" style="background:#F9E79F; border-color:#DFC45E;"></span>
           <div class="truncate">
-            <div class="font-medium truncate">Receb. Ant. (Cartão)</div>
-            <div class="text-[11px] text-[var(--muted-foreground)]">${st.yellowCnt} itens • ${fmtPct(pY)}</div>
+            <div class="font-medium truncate">Repasse do Cartão</div>
+            <div class="text-[var(--muted-foreground)]">${st.yellowCnt} itens • ${fmtPct(pY)}</div>
           </div>
         </div>
         <span class="font-semibold tabular-nums ml-2">${fmtBRLShort(st.yellowVal)}</span>
       </button>`);
     }
-    legendItems.push(`<button onclick="setTypeFilter(state.typeFilter==='prev'?'all':'prev')" class="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--background)]/60 px-3 py-2 text-left hover:border-slate-400 transition cursor-pointer">
+    legendItems.push(`<button onclick="setTypeFilter(state.typeFilter==='prev'?'all':'prev')" class="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--background)]/70 px-3 py-2 text-left hover:border-slate-400 transition cursor-pointer">
       <div class="flex items-center gap-2 min-w-0">
-        <span class="h-2.5 w-2.5 rounded-full bg-slate-400 shrink-0"></span>
+        <span class="h-2.5 w-2.5 rounded-full shrink-0" style="background:#B8C0CC;"></span>
         <div class="truncate">
-          <div class="font-medium truncate">${isBwb ? 'Linhas Brancas' : 'Receb. Ant. (Boleto)'}</div>
-          <div class="text-[11px] text-[var(--muted-foreground)]">${st.whiteCnt} itens • ${fmtPct(pW)}</div>
+          <div class="font-medium truncate">${isBwb ? 'Linhas Brancas' : 'Boleto / Outros'}</div>
+          <div class="text-[var(--muted-foreground)]">${st.whiteCnt} itens • ${fmtPct(pW)}</div>
         </div>
       </div>
       <span class="font-semibold tabular-nums ml-2">${fmtBRLShort(st.whiteVal)}</span>
     </button>`);
     if (!isBwb || st.planosCnt > 0) {
-      legendItems.push(`<button onclick="setTypeFilter(state.typeFilter==='planos'?'all':'planos')" class="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--background)]/60 px-3 py-2 text-left hover:border-emerald-500 transition cursor-pointer">
+      legendItems.push(`<button onclick="setTypeFilter(state.typeFilter==='planos'?'all':'planos')" class="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--background)]/70 px-3 py-2 text-left hover:border-[var(--purple)] transition cursor-pointer">
         <div class="flex items-center gap-2 min-w-0">
-          <span class="h-2.5 w-2.5 rounded-full bg-emerald-500 shrink-0"></span>
+          <span class="h-2.5 w-2.5 rounded-full shrink-0" style="background:#7D6B91;"></span>
           <div class="truncate">
             <div class="font-medium truncate">Planos (Convênios)</div>
-            <div class="text-[11px] text-[var(--muted-foreground)]">${st.planosCnt} repasses • ${fmtPct(pP)}</div>
+            <div class="text-[var(--muted-foreground)]">${st.planosCnt} repasses • ${fmtPct(pP)}</div>
           </div>
         </div>
         <span class="font-semibold tabular-nums ml-2">${fmtBRLShort(st.planosVal)}</span>
       </button>`);
     }
     const legEl = document.getElementById('composition-legend');
-    legEl.className = `grid grid-cols-1 sm:grid-cols-2 ${legendItems.length >= 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-2'} gap-2.5 text-xs`;
+    legEl.className = `grid grid-cols-1 sm:grid-cols-2 ${legendItems.length >= 4 ? 'lg:grid-cols-4' : (legendItems.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-2')} gap-2.5`;
     legEl.innerHTML = legendItems.join('');
   }
 
@@ -2365,12 +2440,35 @@ function renderOverview() {
     renderEvolutionChart(rows);
   }
 
-  // Breakdowns Visibility & Rendering
+  // Breakdowns Visibility & Rendering (3 balanced cards — Fechado Por removed)
   const bdMap = [
-    { card: 'card-bd-dentist',  show: sec.byDentist !== false,  fn: () => renderBreakdown('breakdown-dentist', rows, 'dentist', 'dentists', true) },
-    { card: 'card-bd-payment',  show: sec.byPayment !== false,  fn: () => renderBreakdown('breakdown-payment', rows, 'payment', 'payments', false, showLiq) },
-    { card: 'card-bd-origin',   show: sec.byOrigin !== false,   fn: () => renderBreakdown('breakdown-origin', rows, 'origin', 'origins', true) },
-    { card: 'card-bd-closedBy', show: sec.byClosedBy !== false, fn: () => renderBreakdown('breakdown-closedBy', rows, 'closedBy', 'closedBy', true) }
+    {
+      card: 'card-bd-dentist',
+      show: sec.byDentist !== false,
+      fn: () => renderBreakdown('breakdown-dentist', rows, 'dentist', 'dentists', true, false, {
+        primary: '#7D6B91',       // Roxo Nova York = Novas Vendas
+        secondary: '#F9E79F',     // Amarelo Manteiga = Repasse do Cartão
+        secondaryBorder: '#DFC45E'
+      })
+    },
+    {
+      card: 'card-bd-payment',
+      show: sec.byPayment !== false,
+      fn: () => renderBreakdown('breakdown-payment', rows, 'payment', 'payments', false, showLiq, {
+        primary: '#66CDAA',
+        secondary: '#F9E79F',
+        secondaryBorder: '#DFC45E'
+      })
+    },
+    {
+      card: 'card-bd-origin',
+      show: sec.byOrigin !== false,
+      fn: () => renderBreakdown('breakdown-origin', rows, 'origin', 'origins', true, false, {
+        primary: '#66CDAA',
+        secondary: '#F9E79F',
+        secondaryBorder: '#DFC45E'
+      })
+    }
   ];
   let visibleBdCount = 0;
   for (const item of bdMap) {
@@ -2379,7 +2477,11 @@ function renderOverview() {
     if (item.show) { visibleBdCount++; item.fn(); }
   }
   const bdGrid = document.getElementById('breakdown-grid');
-  if (bdGrid) bdGrid.classList.toggle('hidden', visibleBdCount === 0);
+  if (bdGrid) {
+    bdGrid.classList.toggle('hidden', visibleBdCount === 0);
+    const colCls = visibleBdCount >= 3 ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : (visibleBdCount === 2 ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1');
+    bdGrid.className = `grid ${colCls} gap-4`;
+  }
 
   const foot = document.getElementById('overview-liq-footnote');
   if (foot) foot.classList.toggle('hidden', !showLiq);
@@ -2389,7 +2491,7 @@ function renderEvolutionChart(rows) {
   const showLiq = Boolean(getEffectivePerms().metrics?.showLiquido);
   const container = document.getElementById('evo-chart-container');
   if (rows.length === 0) {
-    container.innerHTML = `<div class="py-12 text-center text-xs text-[var(--muted-foreground)]">Nenhum lançamento encontrado para os filtros selecionados.</div>`;
+    container.innerHTML = `<div class="py-8 text-center text-[var(--muted-foreground)]">Nenhum lançamento encontrado para os filtros selecionados.</div>`;
     return;
   }
 
@@ -2397,7 +2499,7 @@ function renderEvolutionChart(rows) {
   const useMonth = state.evoGran === 'month' || (state.evoGran === 'auto' && uniqueMonths.size > 2);
   const mode = showLiq ? state.evoMode : 'type';
   document.getElementById('evo-subtitle').textContent =
-    (mode === 'type' ? 'Novas vendas (azul) + recebimentos anteriores (âmbar) + planos (verde)' : 'Faturamento Bruto vs. Valor Líquido (Caixa Real)')
+    (mode === 'type' ? 'Novas Vendas (verde água) + Repasse do Cartão (amarelo manteiga) + Planos (roxo)' : 'Faturamento Bruto vs. Caixa')
     + (useMonth ? ' — agrupado por mês' : ' — agrupado por dia');
 
   const map = new Map();
@@ -2407,34 +2509,35 @@ function renderEvolutionChart(rows) {
     const o = map.get(k);
     o.bruto += r.bruto;
     o.liq += r.liq;
-    if (r.color === 'B') o.novas += (r.vf > 0 ? r.vf : r.bruto);
-    else if (r.color === 'P') o.planos += r.bruto;
+    if (isPlanosRecord(r)) o.planos += r.bruto;
+    else if (r.color === 'B') o.novas += (r.vf > 0 ? r.vf : r.bruto);
     else o.prev += r.bruto;
     o.cnt++;
   }
   const items = Array.from(map.values()).sort((a, b) => a.key.localeCompare(b.key));
   const maxVal = Math.max(...items.map(d => mode === 'type' ? (d.novas + d.prev + d.planos) : Math.max(d.bruto, d.liq)), 1);
 
-  const W = Math.max(items.length * (useMonth ? 56 : 38), 640);
-  const H = 250;
-  const padL = 62, padR = 16, padT = 18, padB = 36;
+  // Compact & balanced chart proportions
+  const W = Math.max(items.length * (useMonth ? 44 : 28), 520);
+  const H = 178;
+  const padL = 56, padR = 14, padT = 14, padB = 30;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
   const step = plotW / items.length;
-  const barW = Math.min(useMonth ? 30 : 22, step * 0.65);
+  const barW = Math.min(useMonth ? 22 : 16, step * 0.58);
 
   let gridSvg = '';
   for (let i = 0; i <= 4; i++) {
     const yVal = (maxVal / 4) * i;
     const y = padT + plotH - (i / 4) * plotH;
     gridSvg += `
-      <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--border)" stroke-dasharray="${i===0?'':'3,3'}" stroke-opacity="0.7" />
-      <text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="var(--muted-foreground)">${fmtBRLShort(yVal)}</text>
+      <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--border)" stroke-dasharray="${i===0?'':'3,3'}" stroke-opacity="0.8" />
+      <text x="${padL - 7}" y="${y + 4}" text-anchor="end" font-size="11" fill="var(--muted-foreground)">${fmtBRLShort(yVal)}</text>
     `;
   }
 
   let barsSvg = '';
-  const labelEvery = items.length > 24 ? Math.ceil(items.length / 16) : 1;
+  const labelEvery = items.length > 20 ? Math.ceil(items.length / 14) : 1;
   items.forEach((d, i) => {
     const cx = padL + i * step + step / 2;
     const lbl = useMonth ? (MONTHS_PT[parseInt(d.key.slice(5,7),10)-1] + '/' + d.key.slice(2,4)) : fmtDayMonth(d.key);
@@ -2447,20 +2550,20 @@ function renderEvolutionChart(rows) {
       const yPl = padT + plotH - hPl;
       const yP = yPl - hP;
       const yN = yP - hN;
-      const liqRow = showLiq ? `<div class='flex justify-between gap-4 text-[var(--muted-foreground)]'><span>Líquido:</span><span class='tabular-nums'>${fmtBRL(d.liq)}</span></div>` : '';
+      const liqRow = showLiq ? `<div class='flex justify-between gap-4 text-[var(--muted-foreground)]'><span>Caixa:</span><span class='tabular-nums'>${fmtBRL(d.liq)}</span></div>` : '';
       barsSvg += `
         <g class="cursor-pointer"
           onmousemove="showTooltip(event, \`<div class='font-semibold mb-1'>${fullLbl}</div>
-            <div class='flex justify-between gap-4'><span class='text-sky-500'>● Novas Vendas:</span><strong class='tabular-nums'>${fmtBRL(d.novas)}</strong></div>
-            <div class='flex justify-between gap-4'><span class='text-yellow-500'>● Receb. Ant.:</span><strong class='tabular-nums'>${fmtBRL(d.prev)}</strong></div>
-            ${d.planos>0?`<div class='flex justify-between gap-4'><span class='text-emerald-500'>● Planos:</span><strong class='tabular-nums'>${fmtBRL(d.planos)}</strong></div>`:''}
+            <div class='flex justify-between gap-4'><span style='color:#3E9E7F'>● Novas Vendas:</span><strong class='tabular-nums'>${fmtBRL(d.novas)}</strong></div>
+            <div class='flex justify-between gap-4'><span style='color:#9A7B16'>● Repasse do Cartão:</span><strong class='tabular-nums'>${fmtBRL(d.prev)}</strong></div>
+            ${d.planos>0?`<div class='flex justify-between gap-4'><span style='color:#7D6B91'>● Planos:</span><strong class='tabular-nums'>${fmtBRL(d.planos)}</strong></div>`:''}
             <div class='border-t border-[var(--border)] mt-1 pt-1 flex justify-between gap-4'><span>Total Bruto:</span><strong class='tabular-nums'>${fmtBRL(d.bruto)}</strong></div>
             ${liqRow}\`)"
           onmouseleave="hideTooltip()">
           <rect x="${cx - step/2}" y="${padT}" width="${step}" height="${plotH}" fill="transparent" />
-          ${hPl > 0 ? `<rect x="${cx - barW/2}" y="${yPl}" width="${barW}" height="${hPl}" fill="#10b981" rx="2" />` : ''}
-          ${hP > 0 ? `<rect x="${cx - barW/2}" y="${yP}" width="${barW}" height="${hP}" fill="#eab308" rx="2" />` : ''}
-          ${hN > 0 ? `<rect x="${cx - barW/2}" y="${yN}" width="${barW}" height="${hN}" fill="#0ea5e9" rx="2" />` : ''}
+          ${hPl > 0 ? `<rect x="${cx - barW/2}" y="${yPl}" width="${barW}" height="${hPl}" fill="#7D6B91" rx="2" />` : ''}
+          ${hP > 0 ? `<rect x="${cx - barW/2}" y="${yP}" width="${barW}" height="${hP}" fill="#F9E79F" stroke="#DFC45E" stroke-width="0.7" rx="2" />` : ''}
+          ${hN > 0 ? `<rect x="${cx - barW/2}" y="${yN}" width="${barW}" height="${hN}" fill="#66CDAA" rx="2" />` : ''}
         </g>
       `;
     } else {
@@ -2470,35 +2573,36 @@ function renderEvolutionChart(rows) {
       barsSvg += `
         <g class="cursor-pointer"
           onmousemove="showTooltip(event, \`<div class='font-semibold mb-1'>${fullLbl}</div>
-            <div class='flex justify-between gap-4'><span class='text-sky-500'>● Valor Bruto:</span><strong class='tabular-nums'>${fmtBRL(d.bruto)}</strong></div>
-            <div class='flex justify-between gap-4'><span class='text-emerald-500'>● Valor Líquido:</span><strong class='tabular-nums'>${fmtBRL(d.liq)}</strong></div>
+            <div class='flex justify-between gap-4'><span style='color:#3E9E7F'>● Valor Bruto:</span><strong class='tabular-nums'>${fmtBRL(d.bruto)}</strong></div>
+            <div class='flex justify-between gap-4'><span style='color:#7D6B91'>● Caixa:</span><strong class='tabular-nums'>${fmtBRL(d.liq)}</strong></div>
             <div class='text-[var(--muted-foreground)] mt-1'>${d.cnt} lançamentos</div>\`)"
           onmouseleave="hideTooltip()">
           <rect x="${cx - step/2}" y="${padT}" width="${step}" height="${plotH}" fill="transparent" />
-          <rect x="${cx - half - 1}" y="${padT + plotH - hB}" width="${half}" height="${hB}" fill="#0ea5e9" rx="2" />
-          <rect x="${cx + 1}" y="${padT + plotH - hL}" width="${half}" height="${hL}" fill="#10b981" rx="2" />
+          <rect x="${cx - half - 1}" y="${padT + plotH - hB}" width="${half}" height="${hB}" fill="#66CDAA" rx="2" />
+          <rect x="${cx + 1}" y="${padT + plotH - hL}" width="${half}" height="${hL}" fill="#7D6B91" rx="2" />
         </g>
       `;
     }
 
     if (i % labelEvery === 0 || i === items.length - 1) {
-      barsSvg += `<text x="${cx}" y="${H - 12}" text-anchor="middle" font-size="11" fill="var(--muted-foreground)">${lbl}</text>`;
+      barsSvg += `<text x="${cx}" y="${H - 10}" text-anchor="middle" font-size="11" fill="var(--muted-foreground)">${lbl}</text>`;
     }
   });
 
   const legendHtml = mode === 'type'
-    ? `<div class="flex flex-wrap items-center gap-4 text-xs text-[var(--muted-foreground)] pt-1">
-         <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-sky-500 inline-block"></span>Novas Vendas (Azuis)</span>
-         <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-yellow-400 inline-block"></span>Recebimentos Anteriores (Cartão + Boleto)</span>
-         <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-emerald-500 inline-block"></span>Planos (Convênios)</span>
+    ? `<div class="flex flex-wrap items-center gap-4 text-[var(--muted-foreground)] pt-1.5">
+         <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm inline-block" style="background:#66CDAA;"></span>Novas Vendas</span>
+         <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm inline-block border" style="background:#F9E79F; border-color:#DFC45E;"></span>Repasse do Cartão</span>
+         <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm inline-block" style="background:#7D6B91;"></span>Planos (Convênios)</span>
        </div>`
-    : `<div class="flex flex-wrap items-center gap-4 text-xs text-[var(--muted-foreground)] pt-1">
-         <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-sky-500 inline-block"></span>Valor Bruto</span>
-         <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-emerald-500 inline-block"></span>Valor Líquido (Caixa Real)</span>
+    : `<div class="flex flex-wrap items-center gap-4 text-[var(--muted-foreground)] pt-1.5">
+         <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm inline-block" style="background:#66CDAA;"></span>Valor Bruto</span>
+         <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm inline-block" style="background:#7D6B91;"></span>Caixa</span>
        </div>`;
 
+  const svgMinW = items.length > 18 ? '520px' : '100%';
   container.innerHTML = `
-    <svg viewBox="0 0 ${W} ${H}" class="w-full min-w-[540px] h-auto select-none">
+    <svg viewBox="0 0 ${W} ${H}" class="w-full h-auto select-none" style="max-height:205px; min-width:${svgMinW};">
       ${gridSvg}
       ${barsSvg}
     </svg>
@@ -2506,11 +2610,13 @@ function renderEvolutionChart(rows) {
   `;
 }
 
-function renderBreakdown(containerId, rows, field, setKey, showBlueSplit = true, showFeeRate = false) {
+function renderBreakdown(containerId, rows, field, setKey, showBlueSplit = true, showFeeRate = false, splitColors = null) {
+  const palette = splitColors || { primary: '#66CDAA', secondary: '#F9E79F', secondaryBorder: '#DFC45E' };
   const showLiq = Boolean(getEffectivePerms().metrics?.showLiquido);
   const el = document.getElementById(containerId);
+  if (!el) return;
   if (rows.length === 0) {
-    el.innerHTML = `<div class="py-6 text-center text-xs text-[var(--muted-foreground)]">Sem dados no período</div>`;
+    el.innerHTML = `<div class="py-6 text-center text-[var(--muted-foreground)]">Sem dados no período</div>`;
     return;
   }
   const map = new Map();
@@ -2536,41 +2642,44 @@ function renderBreakdown(containerId, rows, field, setKey, showBlueSplit = true,
     const val = isBruto ? item.bruto : item.liq;
     const pctTotal = (val / total) * 100;
     const barW = (val / maxV) * 100;
-    const blueShare = item.bruto > 0 ? (item.novas / item.bruto) * 100 : 0;
+    const blueShare = item.bruto > 0 ? Math.min(100, (item.novas / item.bruto) * 100) : 0;
     const feePct = item.feeBase > 0 ? Math.max(0, (item.feeBase - item.feeLiq) / item.feeBase * 100) : 0;
     const isSelected = state[setKey].has(item.name);
     const safeName = item.name.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
     const leftSub = showLiq
-      ? (isBruto ? `Líquido: ${fmtBRL(item.liq)}` : `Bruto: ${fmtBRL(item.bruto)}`)
+      ? (isBruto ? `Caixa: ${fmtBRL(item.liq)}` : `Bruto: ${fmtBRL(item.bruto)}`)
       : `Pago: ${fmtBRL(item.pago)}`;
 
     return `
       <div onclick="quickFilterDimension('${setKey}', '${safeName}')"
         class="group rounded-lg p-2 -mx-2 transition cursor-pointer ${isSelected ? 'bg-[var(--primary)]/12 ring-1 ring-[var(--primary)]/40' : 'hover:bg-[var(--background)]/70'}">
-        <div class="flex items-baseline justify-between gap-2 text-xs">
+        <div class="flex items-baseline justify-between gap-2">
           <div class="flex items-center gap-1.5 min-w-0">
             <span class="font-medium truncate">${escHtml(item.name)}</span>
-            <span class="text-[11px] text-[var(--muted-foreground)] shrink-0">(${item.cnt})</span>
-            ${showFeeRate && showLiq && feePct > 0.05 ? `<span class="rounded bg-[var(--background)] border border-[var(--border)] px-1 py-0.2 text-[10px] text-[var(--muted-foreground)]">taxa ~${feePct.toFixed(1).replace('.',',')}%</span>` : ''}
+            <span class="text-[var(--muted-foreground)] shrink-0">(${item.cnt})</span>
+            ${showFeeRate && showLiq && feePct > 0.05 ? `<span class="rounded bg-[var(--background)] border border-[var(--border)] px-1 py-0.2 text-[var(--muted-foreground)]">taxa ~${feePct.toFixed(1).replace('.',',')}%</span>` : ''}
           </div>
           <div class="flex items-baseline gap-2 shrink-0 tabular-nums">
             <span class="font-semibold">${fmtBRL(val)}</span>
-            <span class="text-[11px] text-[var(--muted-foreground)] w-10 text-right">${fmtPct(pctTotal)}</span>
+            <span class="text-[var(--muted-foreground)] w-10 text-right">${fmtPct(pctTotal)}</span>
           </div>
         </div>
-        <div class="mt-1.5 h-2 w-full rounded-full bg-[var(--background)] overflow-hidden">
+        <div class="mt-1.5 h-2.5 w-full rounded-full bg-[var(--background)] overflow-hidden border border-[var(--border)]/60">
           ${showBlueSplit && isBruto ? `
             <div style="width:${barW}%" class="h-full flex rounded-full overflow-hidden">
-              <div style="width:${blueShare}%; background:#0ea5e9" class="h-full"></div>
-              <div style="width:${100 - blueShare}%; background:#eab308" class="h-full opacity-85"></div>
+              <div style="width:${blueShare}%; background:${palette.primary}" class="h-full"></div>
+              <div style="width:${100 - blueShare}%; background:${palette.secondary}; box-shadow: inset 0 0 0 1px ${palette.secondaryBorder};" class="h-full"></div>
             </div>
           ` : `
-            <div style="width:${barW}%; background:${isBruto ? '#0ea5e9' : '#10b981'}" class="h-full rounded-full"></div>
+            <div style="width:${barW}%; background:${isBruto ? palette.primary : '#7D6B91'}" class="h-full rounded-full"></div>
           `}
         </div>
-        <div class="mt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--muted-foreground)] tabular-nums">
+        <div class="mt-1 flex flex-wrap items-center justify-between gap-2 text-[var(--muted-foreground)] tabular-nums">
           <span>${leftSub}</span>
-          <span>🔵 Novas vendas: ${fmtBRL(item.novas)} (${item.novasCnt})</span>
+          <span class="inline-flex items-center gap-1">
+            <span class="h-2 w-2 rounded-full inline-block" style="background:${palette.primary};"></span>
+            Novas Vendas: ${fmtBRL(item.novas)} (${item.novasCnt})
+          </span>
         </div>
       </div>
     `;
@@ -2645,7 +2754,7 @@ function renderCommissionsChartSVG(rows, commCfg) {
           <div class='text-[var(--muted-foreground)] mt-1'>${d.cnt} lançamentos</div>\`)"
         onmouseleave="hideTooltip()">
         <rect x="${cx - step/2}" y="${padT}" width="${step}" height="${plotH}" fill="transparent" />
-        <rect x="${cx - barW/2}" y="${padT + plotH - h}" width="${barW}" height="${h}" fill="#10b981" rx="3" />
+        <rect x="${cx - barW/2}" y="${padT + plotH - h}" width="${barW}" height="${h}" fill="#66CDAA" rx="3" />
       </g>
     `;
     if (i % labelEvery === 0 || i === items.length - 1) {
@@ -2855,47 +2964,47 @@ function renderCommissions() {
     ` : `
       <!-- 4 Commission KPIs -->
       <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
-        <div class="rounded-xl border border-emerald-500/40 bg-emerald-500/8 p-4 flex flex-col justify-between gap-2" style="border-top: 3px solid #10b981;">
+        <div class="rounded-xl border bg-[var(--card)] p-4 flex flex-col justify-between gap-2" style="border-color: rgba(125,107,145,0.45); border-top: 3px solid #7D6B91;">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-medium text-[var(--muted-foreground)]">Comissão no Período</span>
-            <span class="badge-planos rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums">${fmtRate(cSt.rate)}</span>
+            <h3 class="kpi-title">Comissão no Período</h3>
+            <span class="badge-planos rounded-md px-1.5 py-0.5 font-semibold tabular-nums">${fmtRate(cSt.rate)}</span>
           </div>
           <div>
-            <div class="text-2xl font-bold tracking-tight tabular-nums text-emerald-600 dark:text-emerald-400">${fmtBRL(cSt.totalComm)}</div>
+            <div class="kpi-number font-bold tracking-tight tabular-nums" style="color:#5B4A6D;">${fmtBRL(cSt.totalComm)}</div>
             <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
               ${prevRows.length > 0 ? getDeltaBadge(cSt.totalComm, prevCSt.totalComm, prevLbl) : ''}
-              <span class="text-xs text-[var(--muted-foreground)] tabular-nums">${cSt.count} lanç.</span>
+              <span class="text-[var(--muted-foreground)] tabular-nums">${cSt.count} lanç.</span>
             </div>
           </div>
         </div>
 
-        <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between gap-2">
-          <div class="text-xs font-medium text-[var(--muted-foreground)]">Valor Base Comissionável</div>
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between gap-2" style="border-top: 3px solid #7D6B91;">
+          <h3 class="kpi-title">Valor Base Comissionável</h3>
           <div>
-            <div class="text-2xl font-bold tracking-tight tabular-nums">${fmtBRL(cSt.totalBase)}</div>
-            <div class="mt-1.5 text-xs text-[var(--muted-foreground)]">${escHtml(COMM_BASE_LABELS[cSt.baseMode])}</div>
+            <div class="kpi-number font-bold tracking-tight tabular-nums">${fmtBRL(cSt.totalBase)}</div>
+            <div class="mt-1.5 text-[var(--muted-foreground)]">${escHtml(COMM_BASE_LABELS[cSt.baseMode])}</div>
           </div>
         </div>
 
-        <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between gap-2" style="border-top: 3px solid #0ea5e9;">
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between gap-2" style="border-top: 3px solid #66CDAA;">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-medium text-[var(--muted-foreground)] flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-sky-500"></span>Novas Vendas (Azuis)</span>
-            <span class="badge-blue rounded px-1.5 py-0.5 text-[11px] tabular-nums">${cSt.blueCnt}</span>
+            <h3 class="kpi-title flex items-center gap-1.5"><span class="h-2 w-2 rounded-full inline-block" style="background:#66CDAA;"></span>Novas Vendas</h3>
+            <span class="badge-blue rounded px-1.5 py-0.5 tabular-nums">${cSt.blueCnt}</span>
           </div>
           <div>
-            <div class="text-xl font-bold tracking-tight tabular-nums">${fmtBRL(cSt.blueComm)}</div>
-            <div class="mt-1 text-xs text-[var(--muted-foreground)] tabular-nums">Base: ${fmtBRL(cSt.blueBase)}</div>
+            <div class="kpi-number font-bold tracking-tight tabular-nums">${fmtBRL(cSt.blueComm)}</div>
+            <div class="mt-1 text-[var(--muted-foreground)] tabular-nums">Base: ${fmtBRL(cSt.blueBase)}</div>
           </div>
         </div>
 
-        <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between gap-2" style="border-top: 3px solid #94a3b8;">
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between gap-2" style="border-top: 3px solid #DFC45E;">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-medium text-[var(--muted-foreground)]">${(profile.scope?.mode === 'blue_white_boleto' || profile.scope?.mode === 'blue_white') ? 'Brancas + Planos' : 'Brancas, Planos &amp; Outros'}</span>
-            <span class="badge-white rounded px-1.5 py-0.5 text-[11px] tabular-nums">${cSt.whiteCnt + cSt.planosCnt + cSt.otherCnt}</span>
+            <h3 class="kpi-title">${(profile.scope?.mode === 'blue_white_boleto' || profile.scope?.mode === 'blue_white') ? 'Brancas + Planos' : 'Brancas, Planos &amp; Outros'}</h3>
+            <span class="badge-white rounded px-1.5 py-0.5 tabular-nums">${cSt.whiteCnt + cSt.planosCnt + cSt.otherCnt}</span>
           </div>
           <div>
-            <div class="text-xl font-bold tracking-tight tabular-nums">${fmtBRL(cSt.whiteComm + cSt.planosComm + cSt.otherComm)}</div>
-            <div class="mt-1 text-xs text-[var(--muted-foreground)] tabular-nums">
+            <div class="kpi-number font-bold tracking-tight tabular-nums">${fmtBRL(cSt.whiteComm + cSt.planosComm + cSt.otherComm)}</div>
+            <div class="mt-1 text-[var(--muted-foreground)] tabular-nums">
               Base: ${fmtBRL(cSt.whiteBase + cSt.planosBase + cSt.otherBase)}${cSt.planosCnt > 0 ? ` • Planos: ${fmtBRL(cSt.planosComm)}` : ''}
             </div>
           </div>
@@ -2905,26 +3014,26 @@ function renderCommissions() {
       <!-- Commission Evolution Chart -->
       <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
         <div>
-          <h3 class="text-sm font-semibold">Evolução da Comissão no Período</h3>
-          <p class="text-xs text-[var(--muted-foreground)]">Valores calculados a ${fmtRate(cSt.rate)} sobre ${escHtml(COMM_BASE_LABELS[cSt.baseMode])}</p>
+          <h3>Evolução da Comissão no Período</h3>
+          <p class="text-[var(--muted-foreground)]">Valores calculados a ${fmtRate(cSt.rate)} sobre ${escHtml(COMM_BASE_LABELS[cSt.baseMode])}</p>
         </div>
-        <div class="w-full overflow-x-auto">${renderCommissionsChartSVG(rows, commCfg)}</div>
+        <div class="evo-chart-wrap w-full overflow-x-auto">${renderCommissionsChartSVG(rows, commCfg)}</div>
       </div>
 
       <!-- Detailed Commission Table -->
       <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] overflow-hidden">
-        <div class="p-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="p-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-1.5">
             <button type="button" onclick="setCommTypeFilter('all')" class="rounded-lg border px-2.5 py-1 font-medium cursor-pointer ${state.commTypeFilter==='all'?'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]':'border-[var(--border)] bg-[var(--background)]'}">Todos (${rows.length})</button>
-            <button type="button" onclick="setCommTypeFilter('B')" class="rounded-lg border px-2.5 py-1 font-medium cursor-pointer ${state.commTypeFilter==='B'?'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]':'border-[var(--border)] bg-[var(--background)]'}">🔵 Azuis (${cSt.blueCnt})</button>
-            <button type="button" onclick="setCommTypeFilter('W')" class="rounded-lg border px-2.5 py-1 font-medium cursor-pointer ${state.commTypeFilter==='W'?'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]':'border-[var(--border)] bg-[var(--background)]'}">⚪ Brancas (${cSt.whiteCnt})</button>
-            <button type="button" onclick="setCommTypeFilter('P')" class="rounded-lg border px-2.5 py-1 font-medium cursor-pointer ${state.commTypeFilter==='P'?'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]':'border-[var(--border)] bg-[var(--background)]'}">🏥 Planos (${cSt.planosCnt})</button>
+            <button type="button" onclick="setCommTypeFilter('B')" class="rounded-lg border px-2.5 py-1 font-medium cursor-pointer ${state.commTypeFilter==='B'?'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]':'border-[var(--border)] bg-[var(--background)]'}">Novas Vendas (${cSt.blueCnt})</button>
+            <button type="button" onclick="setCommTypeFilter('W')" class="rounded-lg border px-2.5 py-1 font-medium cursor-pointer ${state.commTypeFilter==='W'?'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]':'border-[var(--border)] bg-[var(--background)]'}">Brancas (${cSt.whiteCnt})</button>
+            <button type="button" onclick="setCommTypeFilter('P')" class="rounded-lg border px-2.5 py-1 font-medium cursor-pointer ${state.commTypeFilter==='P'?'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]':'border-[var(--border)] bg-[var(--background)]'}">Planos (${cSt.planosCnt})</button>
           </div>
           <input type="text" value="${escHtml(state.commSearch)}" oninput="onCommSearchInput(this.value)" placeholder="Buscar paciente ou forma de pgto..."
-            class="w-full sm:w-64 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-1.5 text-xs text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
+            class="w-full sm:w-64 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-1.5 text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
         </div>
         <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-xs">
+          <table class="w-full text-left border-collapse">
             <thead>
               <tr class="border-b border-[var(--border)] bg-[var(--background)]/70 text-[var(--muted-foreground)]">
                 <th class="py-2.5 px-3 font-medium whitespace-nowrap">Data</th>
@@ -2940,14 +3049,14 @@ function renderCommissions() {
               ${slice.length === 0
                 ? `<tr><td colspan="7" class="py-8 text-center text-[var(--muted-foreground)]">Nenhum lançamento encontrado.</td></tr>`
                 : slice.map(r => {
-                    const rowCls = r.color === 'B' ? 'row-blue' : (r.color === 'Y' ? 'row-yellow' : (r.color === 'P' ? 'row-planos' : 'row-white'));
+                    const rowCls = r.color === 'B' ? 'row-blue' : (r.color === 'Y' ? 'row-yellow' : (isPlanosRecord(r) ? 'row-planos' : 'row-white'));
                     const badge = r.color === 'B'
-                      ? `<span class="badge-blue inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap"><span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>Nova Venda</span>`
+                      ? `<span class="badge-blue inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium whitespace-nowrap"><span class="h-1.5 w-1.5 rounded-full" style="background:#3E9E7F;"></span>Nova Venda</span>`
                       : r.color === 'W'
-                        ? `<span class="badge-white inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap">Linha Branca</span>`
-                        : r.color === 'P'
-                          ? `<span class="badge-planos inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap">Planos</span>`
-                          : `<span class="badge-yellow inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap">Receb. Ant.</span>`;
+                        ? `<span class="badge-white inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium whitespace-nowrap">Linha Branca</span>`
+                        : isPlanosRecord(r)
+                          ? `<span class="badge-planos inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium whitespace-nowrap">Planos</span>`
+                          : `<span class="badge-yellow inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium whitespace-nowrap">Repasse do Cartão</span>`;
                     const baseVal = getCommissionBaseValue(r, commCfg.base || 'vp');
                     const commVal = baseVal * rateFactor;
                     return `
@@ -3044,17 +3153,20 @@ function renderCompare() {
   document.getElementById('compare-window-desc').textContent =
     `Comparando exatamente o intervalo ${bounds.label} em ${years.join(', ')}${includePlanos ? '' : ' (sem Planos/Convênios)'}${hasAnyDimFilter() ? ' • com filtros ativos aplicados' : ''}.`;
 
-  const yearColors = { 2024: '#94a3b8', 2025: '#f59e0b', 2026: '#0ea5e9' };
+  const yearColors = { 2024: '#7D6B91', 2025: '#DFC45E', 2026: '#66CDAA' };
   const byYear = {};
   for (const yr of [2024, 2025, 2026]) {
     const yStart = `${yr}-${bounds.mdStart}`;
     const yEnd = `${yr}-${bounds.mdEnd}`;
-    const rows = ALL_RECORDS.filter(r => {
+    let rows = ALL_RECORDS.filter(r => {
       if (r.year !== yr) return false;
       if (r.date < yStart || r.date > yEnd) return false;
-      if (!includePlanos && r.color === 'P') return false;
+      if (!includePlanos && isPlanosRecord(r)) return false;
       return matchesDimensionalFilters(r);
     });
+    if (state.typeFilter === 'conversao') {
+      rows = rows.map(r => ({ ...r, bruto: r.vp, vf: r.vp, ar: 0 }));
+    }
     const st = computeStats(rows);
     let legacyAdded = 0;
     if (yr === 2024 && !hasAnyDimFilter() && bounds.mdStart < '04-01' && (metric === 'bruto' || metric === 'pago' || metric === 'liquido')) {
@@ -3078,10 +3190,10 @@ function renderCompare() {
 
   const metricLabels = {
     bruto: 'Faturamento Bruto',
-    novas: 'Novas Vendas (Azuis)',
-    prev: 'Recebimentos Anteriores',
-    pago: 'Valor Pago (Caixa Bruto)',
-    liquido: 'Valor Líquido / Caixa'
+    novas: 'Novas Vendas',
+    prev: 'Repasse do Cartão',
+    pago: 'Valor Pago',
+    liquido: 'Caixa'
   };
 
   document.getElementById('compare-cards').innerHTML = years.map(yr => {
@@ -3094,36 +3206,36 @@ function renderCompare() {
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <span class="h-3 w-3 rounded-sm inline-block" style="background:${yearColors[yr]}"></span>
-            <span class="text-sm font-bold">${yr}</span>
-            <span class="text-xs text-[var(--muted-foreground)]">(${bounds.label})</span>
+            <h3 class="kpi-title">${yr}</h3>
+            <span class="text-[var(--muted-foreground)]">(${bounds.label})</span>
           </div>
-          <span class="text-xs text-[var(--muted-foreground)] tabular-nums">${st.count} lanç.</span>
+          <span class="text-[var(--muted-foreground)] tabular-nums">${st.count} lanç.</span>
         </div>
         <div>
-          <div class="text-xs text-[var(--muted-foreground)]">${metricLabels[metric]}</div>
-          <div class="text-2xl font-bold tabular-nums mt-0.5">${fmtBRL(val)}</div>
+          <div class="text-[var(--muted-foreground)]">${metricLabels[metric]}</div>
+          <div class="kpi-number font-bold tabular-nums mt-0.5">${fmtBRL(val)}</div>
           <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-            ${yr > 2024 ? getDeltaBadge(val, prevYrVal, String(yr - 1)) : '<span class="rounded-md px-1.5 py-0.5 text-[11px] delta-flat">Ano base</span>'}
+            ${yr > 2024 ? getDeltaBadge(val, prevYrVal, String(yr - 1)) : '<span class="rounded-md px-1.5 py-0.5 delta-flat">Ano base</span>'}
             ${yr === 2026 ? getDeltaBadge(val, vs24Val, '2024') : ''}
           </div>
         </div>
-        <div class="grid grid-cols-2 gap-2 pt-2 border-t border-[var(--border)]/70 text-xs tabular-nums">
+        <div class="grid grid-cols-2 gap-2 pt-2 border-t border-[var(--border)]/70 tabular-nums">
           <div>
-            <div class="text-[11px] text-[var(--muted-foreground)]">🔵 Novas Vendas</div>
+            <div class="text-[var(--muted-foreground)]">Novas Vendas</div>
             <div class="font-semibold">${fmtBRL(st.novasVal)}</div>
-            <div class="text-[11px] text-[var(--muted-foreground)]">${st.novasCnt} vendas</div>
+            <div class="text-[var(--muted-foreground)]">${st.novasCnt} vendas</div>
           </div>
           <div>
-            <div class="text-[11px] text-[var(--muted-foreground)]">🟡⚪ Receb. Ant.</div>
+            <div class="text-[var(--muted-foreground)]">Repasse do Cartão</div>
             <div class="font-semibold">${fmtBRL(st.prevVal)}</div>
-            <div class="text-[11px] text-[var(--muted-foreground)]">${st.prevCnt} receb.</div>
+            <div class="text-[var(--muted-foreground)]">${st.prevCnt} itens</div>
           </div>
           <div>
-            <div class="text-[11px] text-[var(--muted-foreground)]">Bruto Total</div>
+            <div class="text-[var(--muted-foreground)]">Bruto Total</div>
             <div class="font-medium">${fmtBRL(st.bruto)}</div>
           </div>
           <div>
-            <div class="text-[11px] text-[var(--muted-foreground)]">${showLiq ? (st.hasRealLiq ? 'Líquido Real' : 'Valor Pago') : 'Valor Pago'}</div>
+            <div class="text-[var(--muted-foreground)]">${showLiq ? (st.hasRealLiq ? 'Caixa' : 'Valor Pago') : 'Valor Pago'}</div>
             <div class="font-medium">${fmtBRL(showLiq ? st.liq : st.pago)}</div>
           </div>
         </div>
@@ -3149,8 +3261,8 @@ function renderCompareCategoryChart(years, byYear, yearColors) {
   const cats = [
     { key: 'bruto', label: 'Bruto', fn: s => s.bruto },
     { key: 'novas', label: 'Novas Vendas', fn: s => s.novasVal },
-    { key: 'prev', label: 'Receb. Ant.', fn: s => s.prevVal },
-    { key: 'liq', label: showLiq ? 'Líquido/Pago' : 'Valor Pago', fn: s => showLiq ? s.liq : s.pago }
+    { key: 'prev', label: 'Repasse Cartão', fn: s => s.prevVal },
+    { key: 'liq', label: showLiq ? 'Caixa' : 'Valor Pago', fn: s => showLiq ? s.liq : s.pago }
   ];
   const maxV = Math.max(...cats.flatMap(c => years.map(y => c.fn(byYear[y].st))), 1);
   const W = 480, H = 250, padL = 58, padR = 12, padT = 18, padB = 34;
@@ -3387,28 +3499,28 @@ function renderRecords() {
       <div class="font-semibold text-sm tabular-nums">${st.count.toLocaleString('pt-BR')}</div>
     </div>`,
     `<div class="rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2">
-      <div class="text-[var(--muted-foreground)]">🔵 Novas Vendas</div>
-      <div class="font-semibold text-sm tabular-nums">${fmtBRL(st.novasVal)}</div>
+      <div class="text-[var(--muted-foreground)] flex items-center gap-1"><span class="h-2 w-2 rounded-full inline-block" style="background:#66CDAA;"></span>Novas Vendas</div>
+      <div class="font-semibold tabular-nums">${fmtBRL(st.novasVal)}</div>
     </div>`,
     `<div class="rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2">
       <div class="text-[var(--muted-foreground)]">Valor Bruto Total</div>
-      <div class="font-semibold text-sm tabular-nums">${fmtBRL(st.bruto)}</div>
+      <div class="font-semibold tabular-nums">${fmtBRL(st.bruto)}</div>
     </div>`
   ];
   if (showLiq) {
     sumBoxes.push(`<div class="rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2">
-      <div class="text-[var(--muted-foreground)]">Valor Líquido</div>
-      <div class="font-semibold text-sm tabular-nums">${fmtBRL(st.liq)}</div>
+      <div class="text-[var(--muted-foreground)]">Caixa</div>
+      <div class="font-semibold tabular-nums">${fmtBRL(st.liq)}</div>
     </div>`);
   } else {
     sumBoxes.push(`<div class="rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2">
       <div class="text-[var(--muted-foreground)]">Valor Pago</div>
-      <div class="font-semibold text-sm tabular-nums">${fmtBRL(st.pago)}</div>
+      <div class="font-semibold tabular-nums">${fmtBRL(st.pago)}</div>
     </div>`);
   }
   sumBoxes.push(`<div class="rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2">
     <div class="text-[var(--muted-foreground)]">A Receber</div>
-    <div class="font-semibold text-sm tabular-nums">${fmtBRL(st.ar)}</div>
+    <div class="font-semibold tabular-nums">${fmtBRL(st.ar)}</div>
   </div>`);
   document.getElementById('table-summary-bar').innerHTML = sumBoxes.join('');
 
@@ -3423,14 +3535,14 @@ function renderRecords() {
     tbody.innerHTML = `<tr><td colspan="${colCount}" class="py-10 text-center text-[var(--muted-foreground)]">Nenhum lançamento encontrado.</td></tr>`;
   } else {
     tbody.innerHTML = slice.map(r => {
-      const rowCls = r.color === 'B' ? 'row-blue' : (r.color === 'Y' ? 'row-yellow' : (r.color === 'P' ? 'row-planos' : 'row-white'));
-      const badge = r.color === 'B'
-        ? `<span class="badge-blue inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap"><span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>Nova Venda</span>`
-        : r.color === 'Y'
-          ? `<span class="badge-yellow inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap"><span class="h-1.5 w-1.5 rounded-full bg-yellow-400"></span>Receb. (Cartão)</span>`
-          : r.color === 'P'
-            ? `<span class="badge-planos inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap">Planos</span>`
-            : `<span class="badge-white inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap">${isBwb ? 'Linha Branca' : 'Receb. (Boleto)'}</span>`;
+      const rowCls = isPlanosRecord(r) ? 'row-planos' : (r.color === 'B' ? 'row-blue' : (r.color === 'Y' ? 'row-yellow' : 'row-white'));
+      const badge = isPlanosRecord(r)
+        ? `<span class="badge-planos inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium whitespace-nowrap">Planos</span>`
+        : r.color === 'B'
+          ? `<span class="badge-blue inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium whitespace-nowrap"><span class="h-1.5 w-1.5 rounded-full" style="background:#3E9E7F;"></span>Nova Venda</span>`
+          : r.color === 'Y'
+            ? `<span class="badge-yellow inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium whitespace-nowrap"><span class="h-1.5 w-1.5 rounded-full" style="background:#B59224;"></span>Repasse do Cartão</span>`
+            : `<span class="badge-white inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium whitespace-nowrap">${isBwb ? 'Linha Branca' : 'Boleto / Outros'}</span>`;
       return `
         <tr class="${rowCls} transition-colors">
           <td class="py-2 px-3 whitespace-nowrap tabular-nums">${fmtDateBR(r.date)}</td>
@@ -3467,9 +3579,9 @@ function exportFilteredCSV() {
   const showLiq = Boolean(perms.metrics?.showLiquido);
   const rows = getTableRecords();
   const header = ['Data','Tipo','Paciente','Valor Fechado','Valor Pago','A Receber','Valor Bruto'];
-  if (showLiq) header.push('Valor Liquido');
+  if (showLiq) header.push('Caixa');
   header.push('Dentista','Forma de Pagamento','Origem','Fechado por');
-  const typeLbl = { B: 'Nova Venda (Azul)', Y: 'Receb. Anterior (Cartão)', W: 'Receb. Anterior (Boleto)', P: 'Planos' };
+  const typeLbl = { B: 'Nova Venda', Y: 'Repasse do Cartão', W: 'Boleto / Outros', P: 'Planos' };
   const csv = [header.join(';')].concat(rows.map(r => {
     const cols = [
       fmtDateBR(r.date),
@@ -3717,11 +3829,11 @@ async function parseXlsxFile(file) {
 
       const b = String(cells.B || '').trim();
       if (!b || b.toLowerCase() === 'paciente') continue;
-      if (b.toLowerCase() === 'planos') {
-        const vp = Math.round((Number(cells.D) || 0) * 100) / 100;
+      if (normText(b) === 'planos') {
+        const vp = Math.round((Number(cells.D) || Number(cells.C) || Number(cells.F) || 0) * 100) / 100;
         if (vp > 0) {
           const d = parseExcelDate(cells.A, yr);
-          if (d) out.push([d, 'Planos (Convênios)', 0, vp, 0, colMap.hasLiq ? vp : null, 'Plano', '', 'Convênio', 'Clínica (Planos)', 'P']);
+          if (d) out.push([d, 'Planos', 0, vp, 0, colMap.hasLiq ? vp : null, 'Plano', '', 'Convênio', 'Clínica (Planos)', 'P']);
           else pendingPlanos.push(vp);
         }
         continue;
@@ -3732,7 +3844,7 @@ async function parseXlsxFile(file) {
       curMonth = d.slice(0, 7);
       if (pendingPlanos.length > 0) {
         for (const pvp of pendingPlanos) {
-          out.push([curMonth + '-01', 'Planos (Convênios)', 0, pvp, 0, colMap.hasLiq ? pvp : null, 'Plano', '', 'Convênio', 'Clínica (Planos)', 'P']);
+          out.push([curMonth + '-01', 'Planos', 0, pvp, 0, colMap.hasLiq ? pvp : null, 'Plano', '', 'Convênio', 'Clínica (Planos)', 'P']);
         }
         pendingPlanos = [];
       }
@@ -3760,6 +3872,11 @@ async function parseXlsxFile(file) {
         color = 'B';
       }
       out.push([d, b, vf, vp, ar, liq, orig, fech, pg, dent, color]);
+    }
+    if (pendingPlanos.length > 0 && curMonth) {
+      for (const pvp of pendingPlanos) {
+        out.push([curMonth + '-01', 'Planos', 0, pvp, 0, colMap.hasLiq ? pvp : null, 'Plano', '', 'Convênio', 'Clínica (Planos)', 'P']);
+      }
     }
     return out;
   }
@@ -4062,7 +4179,6 @@ function setEditorPermissionCheckboxes(perms) {
   document.getElementById('perm-sec-byDentist').checked = Boolean(s.byDentist);
   document.getElementById('perm-sec-byPayment').checked = Boolean(s.byPayment);
   document.getElementById('perm-sec-byOrigin').checked = Boolean(s.byOrigin);
-  document.getElementById('perm-sec-byClosedBy').checked = Boolean(s.byClosedBy);
 
   document.getElementById('perm-met-bruto').checked = m.showBruto !== false;
   document.getElementById('perm-met-liquido').checked = Boolean(m.showLiquido);
@@ -4223,8 +4339,7 @@ function saveUserFromEditor() {
       evolution: document.getElementById('perm-sec-evolution').checked,
       byDentist: document.getElementById('perm-sec-byDentist').checked,
       byPayment: document.getElementById('perm-sec-byPayment').checked,
-      byOrigin: document.getElementById('perm-sec-byOrigin').checked,
-      byClosedBy: document.getElementById('perm-sec-byClosedBy').checked
+      byOrigin: document.getElementById('perm-sec-byOrigin').checked
     },
     metrics: {
       showBruto: document.getElementById('perm-met-bruto').checked,
@@ -4525,22 +4640,22 @@ async function buildAuthVault(onProgress = null) {
 function buildStandaloneHtmlString(authVaultStr) {
   const standaloneThemeCSS = `<style id="standalone-theme">
     :root {
-      --background: #f8fafc;
-      --content: #f8fafc;
-      --card: #ffffff;
-      --sidebar: #f1f5f9;
-      --border: #e2e8f0;
-      --card-border: #e2e8f0;
-      --foreground: #0f172a;
-      --muted-foreground: #64748b;
-      --primary: #0284c7;
-      --primary-foreground: #ffffff;
-      --link: #0284c7;
-      --success: #059669;
-      --warning: #d97706;
-      --error: #dc2626;
+      --background: #F4F5F7;
+      --content: #F4F5F7;
+      --card: #FFFFFF;
+      --sidebar: #ECEEF2;
+      --border: #E2E5EC;
+      --card-border: #E2E5EC;
+      --foreground: #1F2430;
+      --muted-foreground: #5E6575;
+      --primary: #7D6B91;
+      --primary-foreground: #FFFFFF;
+      --link: #6C5B7B;
+      --success: #4BB592;
+      --warning: #B59224;
+      --error: #C94A4A;
     }
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; font-size: 14px; }
+    body { font-family: Calibri, "Carlito", "Segoe UI", Arial, sans-serif; font-size: 12px; }
     </style>`;
 
   // Clone DOM cleanly to wipe ALL plaintext rendered content before serialization!
@@ -4560,7 +4675,7 @@ function buildStandaloneHtmlString(authVaultStr) {
 
   const wipeIds = [
     'overview-period-info', 'kpi-grid', 'composition-bar', 'composition-legend', 'composition-total',
-    'evo-chart-container', 'breakdown-dentist', 'breakdown-payment', 'breakdown-origin', 'breakdown-closedBy',
+    'evo-chart-container', 'breakdown-dentist', 'breakdown-payment', 'breakdown-origin',
     'commissions-content', 'compare-cards', 'compare-category-chart', 'compare-monthly-chart',
     'compare-table-dentist', 'compare-table-origin', 'compare-window-desc',
     'table-summary-bar', 'records-tbody', 'records-pagination',
@@ -4766,12 +4881,12 @@ function updateWhatsAppSummaryText() {
     ? `\n🔗 *Abrir painel interativo (acesso com login e senha):*\n${CURRENT_SHARE_LINK}`
     : '';
 
-  const msg = `🦷 *Resumo Financeiro — ${SESSION.isAdmin ? 'Clínica Odontológica' : profile.name}*
+  const msg = `🦷 *Dashboard de Vendas — ${SESSION.isAdmin ? 'Clínica Odontológica' : profile.name}*
 📅 Período: *${fmtDateBR(state.dateStart)} a ${fmtDateBR(state.dateEnd)}*
 
-💰 *Faturamento Bruto:* ${fmtBRL(st.bruto)}${showLiq ? `\n✅ *Valor Líquido (Caixa):* ${fmtBRL(st.liq)}` : `\n✅ *Valor Pago:* ${fmtBRL(st.pago)}`}
-🔵 *Novas Vendas (Azuis):* ${fmtBRL(st.novasVal)} (${st.novasCnt} vendas | ticket ${fmtBRL(st.ticketNovas)})
-🟡 *Receb. Anteriores:* ${fmtBRL(st.prevVal)} (Cartão: ${fmtBRL(st.yellowVal)} | Boleto: ${fmtBRL(st.whiteVal)})${st.planosVal > 0 ? `\n🏥 *Planos (Convênios):* ${fmtBRL(st.planosVal)}` : ''}${commLine}${compLine}
+💰 *Faturamento Bruto:* ${fmtBRL(st.bruto)}${showLiq ? `\n✅ *Caixa:* ${fmtBRL(st.liq)}` : `\n✅ *Valor Pago:* ${fmtBRL(st.pago)}`}
+🟢 *Novas Vendas:* ${fmtBRL(st.novasVal)} (${st.novasCnt} vendas | ticket ${fmtBRL(st.ticketNovas)})
+🟡 *Repasse do Cartão:* ${fmtBRL(st.prevVal)} (Cartão: ${fmtBRL(st.yellowVal)} | Outros: ${fmtBRL(st.whiteVal)})${st.planosVal > 0 ? `\n🟣 *Planos (Convênios):* ${fmtBRL(st.planosVal)}` : ''}${commLine}${compLine}
 ${SESSION.isAdmin && topD.length ? `\n👩‍⚕️ *Por Dentista (Bruto | Novas Vendas):*\n${topD.map(([n, v]) => `• ${n}: ${fmtBRL(v.bruto)} (Novas: ${fmtBRL(v.novas)})`).join('\n')}` : ''}${linkLine}`;
 
   document.getElementById('wa-summary-text').value = msg;
@@ -4845,27 +4960,27 @@ function ensureStandaloneTheme() {
   const cs = getComputedStyle(document.documentElement);
   if (!cs.getPropertyValue('--background').trim()) {
     const vars = {
-      '--background': '#f8fafc',
-      '--content': '#f8fafc',
-      '--card': '#ffffff',
-      '--sidebar': '#f1f5f9',
-      '--border': '#e2e8f0',
-      '--card-border': '#e2e8f0',
-      '--foreground': '#0f172a',
-      '--muted-foreground': '#64748b',
-      '--primary': '#0284c7',
-      '--primary-foreground': '#ffffff',
-      '--link': '#0284c7',
-      '--success': '#059669',
-      '--warning': '#d97706',
-      '--error': '#dc2626'
+      '--background': '#F4F5F7',
+      '--content': '#F4F5F7',
+      '--card': '#FFFFFF',
+      '--sidebar': '#ECEEF2',
+      '--border': '#E2E5EC',
+      '--card-border': '#E2E5EC',
+      '--foreground': '#1F2430',
+      '--muted-foreground': '#5E6575',
+      '--primary': '#7D6B91',
+      '--primary-foreground': '#FFFFFF',
+      '--link': '#6C5B7B',
+      '--success': '#4BB592',
+      '--warning': '#B59224',
+      '--error': '#C94A4A'
     };
     for (const [k, v] of Object.entries(vars)) {
       document.documentElement.style.setProperty(k, v);
     }
     document.documentElement.classList.add('light');
-    document.body.style.fontFamily = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif';
-    document.body.style.fontSize = '14px';
+    document.body.style.fontFamily = 'Calibri, "Carlito", "Segoe UI", Arial, sans-serif';
+    document.body.style.fontSize = '12px';
   }
 }
 
