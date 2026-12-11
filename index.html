@@ -15,19 +15,19 @@
       --card-border: #E2E5EC;
       --foreground: #1F2430;
       --muted-foreground: #5E6575;
-      --primary: #7D6B91;
+      --primary: #7C3AED;
       --primary-foreground: #FFFFFF;
-      --link: #6C5B7B;
-      --success: #4BB592;
+      --link: #6D28D9;
+      --success: #059669;
       --warning: #B59224;
       --error: #C94A4A;
-      --aqua: #66CDAA;
-      --aqua-deep: #3E9E7F;
+      --aqua: #0ea5e9;
+      --aqua-deep: #0284c7;
       --butter: #F9E79F;
       --butter-border: #DFC45E;
       --butter-text: #7A5F0A;
-      --purple: #7D6B91;
-      --purple-dark: #6C5B7B;
+      --purple: #7C3AED;
+      --purple-dark: #6D28D9;
     }
 
     html, body {
@@ -40,7 +40,7 @@
       line-height: 1.45;
     }
 
-    /* Typography spec: Times New Roman 14px bold for all titles; Calibri 12px for all other text, labels, tables, buttons and numbers */
+    /* Mobile baseline (compact & crisp): Times New Roman 14px bold titles; Calibri 12px text/numbers */
     h1, h2, h3, h4, .dash-title, .kpi-title {
       font-family: "Times New Roman", Times, Georgia, serif !important;
       font-size: 14px !important;
@@ -59,14 +59,35 @@
       font-size: 12px !important;
     }
 
+    /* Desktop / Tablet scaling: larger, comfortable proportions while keeping Times New Roman + Calibri */
+    @media (min-width: 768px) {
+      html, body {
+        font-size: 14px;
+      }
+      body button, body input, body select, body textarea,
+      body table, body th, body td, body p, body label {
+        font-size: 14px !important;
+      }
+      h1, .dash-title {
+        font-size: 20px !important;
+      }
+      h2, h3, h4, .kpi-title {
+        font-size: 16px !important;
+      }
+      .kpi-number {
+        font-size: 24px !important;
+        line-height: 1.2;
+      }
+    }
+
     .tabular-nums { font-variant-numeric: tabular-nums; }
 
     /* Palette-harmonized row highlights */
     .row-blue {
-      background-color: rgba(102, 205, 170, 0.14);
-      border-left: 3px solid #66CDAA;
+      background-color: rgba(14, 165, 233, 0.11);
+      border-left: 3px solid #0ea5e9;
     }
-    .row-blue:hover { background-color: rgba(102, 205, 170, 0.22); }
+    .row-blue:hover { background-color: rgba(14, 165, 233, 0.17); }
     .row-yellow {
       background-color: rgba(249, 231, 159, 0.28);
       border-left: 3px solid #DFC45E;
@@ -75,18 +96,18 @@
     .row-white {
       border-left: 3px solid transparent;
     }
-    .row-white:hover { background-color: rgba(125, 107, 145, 0.06); }
+    .row-white:hover { background-color: rgba(124, 58, 237, 0.06); }
     .row-planos {
-      background-color: rgba(125, 107, 145, 0.12);
-      border-left: 3px solid #7D6B91;
+      background-color: rgba(124, 58, 237, 0.10);
+      border-left: 3px solid #7C3AED;
     }
-    .row-planos:hover { background-color: rgba(125, 107, 145, 0.20); }
+    .row-planos:hover { background-color: rgba(124, 58, 237, 0.17); }
 
-    /* Badges in Aqua, Butter Yellow & Nova York Purple */
+    /* Badges in Sky Blue, Butter Yellow & Vivid Purple */
     .badge-blue {
-      background-color: rgba(102, 205, 170, 0.22);
-      color: #2B7A60;
-      border: 1px solid rgba(102, 205, 170, 0.55);
+      background-color: rgba(14, 165, 233, 0.15);
+      color: #0284c7;
+      border: 1px solid rgba(14, 165, 233, 0.40);
     }
     .badge-yellow {
       background-color: rgba(249, 231, 159, 0.55);
@@ -99,19 +120,19 @@
       border: 1px solid var(--border);
     }
     .badge-planos {
-      background-color: rgba(125, 107, 145, 0.16);
-      color: #5B4A6D;
-      border: 1px solid rgba(125, 107, 145, 0.42);
+      background-color: rgba(124, 58, 237, 0.13);
+      color: #6D28D9;
+      border: 1px solid rgba(124, 58, 237, 0.36);
     }
     .badge-role-admin {
-      background-color: rgba(125, 107, 145, 0.18);
-      color: #5B4A6D;
-      border: 1px solid rgba(125, 107, 145, 0.42);
+      background-color: rgba(124, 58, 237, 0.14);
+      color: #6D28D9;
+      border: 1px solid rgba(124, 58, 237, 0.38);
     }
     .badge-role-dentista {
-      background-color: rgba(102, 205, 170, 0.22);
-      color: #2B7A60;
-      border: 1px solid rgba(102, 205, 170, 0.5);
+      background-color: rgba(14, 165, 233, 0.15);
+      color: #0284c7;
+      border: 1px solid rgba(14, 165, 233, 0.40);
     }
     .badge-role-recepcao {
       background-color: rgba(249, 231, 159, 0.55);
@@ -119,13 +140,13 @@
       border: 1px solid #DFC45E;
     }
     .badge-role-asb {
-      background-color: rgba(125, 107, 145, 0.14);
-      color: #6C5B7B;
-      border: 1px solid rgba(125, 107, 145, 0.35);
+      background-color: rgba(124, 58, 237, 0.12);
+      color: #6D28D9;
+      border: 1px solid rgba(124, 58, 237, 0.34);
     }
     .delta-up {
-      background-color: rgba(102, 205, 170, 0.22);
-      color: #2B7A60;
+      background-color: rgba(16, 185, 129, 0.14);
+      color: #059669;
     }
     .delta-down {
       background-color: rgba(201, 74, 74, 0.14);
@@ -153,6 +174,17 @@
       margin-left: auto;
       margin-right: auto;
     }
+    .evo-chart-svg {
+      max-height: 205px;
+    }
+    @media (min-width: 768px) {
+      .evo-chart-wrap {
+        max-width: 1080px;
+      }
+      .evo-chart-svg {
+        max-height: 245px;
+      }
+    }
     @media (max-width: 639px) {
       .multi-popover {
         width: min(15rem, calc(100vw - 2rem)) !important;
@@ -161,8 +193,8 @@
     /* Smooth custom scrollbar */
     ::-webkit-scrollbar { width: 7px; height: 7px; }
     ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: rgba(125, 107, 145, 0.3); border-radius: 999px; }
-    ::-webkit-scrollbar-thumb:hover { background: rgba(125, 107, 145, 0.5); }
+    ::-webkit-scrollbar-thumb { background: rgba(124, 58, 237, 0.28); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(124, 58, 237, 0.48); }
     @media print {
       .no-print { display: none !important; }
     }
@@ -391,16 +423,16 @@
         <div id="type-filter-bar" class="flex flex-wrap items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--background)] p-0.5">
           <button data-type="all" onclick="setTypeFilter('all')" class="type-btn rounded-md px-2 py-1 font-medium transition cursor-pointer">Todos</button>
           <button data-type="blue" onclick="setTypeFilter('blue')" class="type-btn rounded-md px-2 py-1 font-medium transition cursor-pointer flex items-center gap-1">
-            <span class="h-2 w-2 rounded-full inline-block" style="background:#66CDAA;"></span>Novas Vendas
+            <span class="h-2 w-2 rounded-full inline-block" style="background:#0ea5e9;"></span>Novas Vendas
           </button>
           <button data-type="prev" onclick="setTypeFilter('prev')" class="type-btn rounded-md px-2 py-1 font-medium transition cursor-pointer flex items-center gap-1">
             <span class="h-2 w-2 rounded-full inline-block border" style="background:#F9E79F; border-color:#DFC45E;"></span><span id="type-prev-label">Repasse do Cartão</span>
           </button>
           <button id="type-btn-planos" data-type="planos" onclick="setTypeFilter('planos')" class="type-btn rounded-md px-2 py-1 font-medium transition cursor-pointer flex items-center gap-1">
-            <span class="h-2 w-2 rounded-full inline-block" style="background:#7D6B91;"></span>Planos
+            <span class="h-2 w-2 rounded-full inline-block" style="background:#7C3AED;"></span>Planos
           </button>
           <button id="type-btn-conversao" data-type="conversao" onclick="setTypeFilter('conversao')" class="type-btn rounded-md px-2 py-1 font-medium transition cursor-pointer flex items-center gap-1">
-            <span class="h-2 w-2 rounded-full inline-block" style="background:#3E9E7F;"></span>Conversão
+            <span class="h-2 w-2 rounded-full inline-block" style="background:#0284c7;"></span>Conversão
           </button>
         </div>
 
@@ -535,7 +567,7 @@
           <div class="flex flex-wrap items-center gap-2 text-xs">
             <label class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 cursor-pointer select-none">
               <input type="checkbox" id="chk-yr-2024" checked onchange="renderCompare()" class="accent-[var(--primary)]" />
-              <span class="h-2.5 w-2.5 rounded-sm" style="background:#7D6B91"></span>
+              <span class="h-2.5 w-2.5 rounded-sm" style="background:#7C3AED"></span>
               <span class="font-medium">2024</span>
             </label>
             <label class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 cursor-pointer select-none">
@@ -545,7 +577,7 @@
             </label>
             <label class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 cursor-pointer select-none">
               <input type="checkbox" id="chk-yr-2026" checked onchange="renderCompare()" class="accent-[var(--primary)]" />
-              <span class="h-2.5 w-2.5 rounded-sm" style="background:#66CDAA"></span>
+              <span class="h-2.5 w-2.5 rounded-sm" style="background:#0ea5e9"></span>
               <span class="font-medium">2026</span>
             </label>
           </div>
@@ -628,7 +660,7 @@
         <div class="flex flex-wrap items-center gap-1.5">
           <button onclick="setSubColorFilter('all')" data-sc="all" class="sc-btn rounded-lg border border-[var(--border)] px-2.5 py-1.5 font-medium cursor-pointer">Todos</button>
           <button onclick="setSubColorFilter('B')" data-sc="B" class="sc-btn rounded-lg border border-[var(--border)] px-2.5 py-1.5 font-medium cursor-pointer flex items-center gap-1.5">
-            <span class="h-2.5 w-2.5 rounded-full" style="background:#66CDAA"></span>Novas Vendas
+            <span class="h-2.5 w-2.5 rounded-full" style="background:#0ea5e9"></span>Novas Vendas
           </button>
           <button id="sc-btn-prev" onclick="setSubColorFilter('prev')" data-sc="prev" class="sc-btn rounded-lg border border-[var(--border)] px-2.5 py-1.5 font-medium cursor-pointer flex items-center gap-1.5">
             <span class="h-2.5 w-2.5 rounded-full border" style="background:#F9E79F; border-color:#DFC45E"></span>Repasse do Cartão
@@ -2214,7 +2246,7 @@ function renderOverview() {
     <span class="font-medium text-[var(--foreground)]">Período: ${fmtDateBR(state.dateStart)} a ${fmtDateBR(state.dateEnd)}</span>
     <span>•</span>
     <span class="tabular-nums">${st.count.toLocaleString('pt-BR')} lançamentos filtrados</span>
-    ${isConversao ? `<span>•</span><span class="font-medium" style="color:#6C5B7B;">Conversão (Valores Pagos — Assim, Amil, SulAmérica)</span>` : ''}
+    ${isConversao ? `<span>•</span><span class="font-medium" style="color:#6D28D9;">Conversão (Valores Pagos — Assim, Amil, SulAmérica)</span>` : ''}
     ${prevRange && prevRows.length > 0 ? `<span>•</span><span>Comparando deltas com ${prevRange.desc}</span>` : ''}
   `;
   const jumpCmp = document.getElementById('btn-jump-compare');
@@ -2230,7 +2262,7 @@ function renderOverview() {
 
     if (showBruto) {
       cards.push(`
-        <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between gap-2.5" style="border-top: 3px solid #7D6B91;">
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between gap-2.5" style="border-top: 3px solid #7C3AED;">
           <div class="flex items-center justify-between gap-2">
             <h3 class="kpi-title">${isConversao ? 'Conversão (Pagos)' : 'Faturamento Bruto'}</h3>
             <span class="rounded-md bg-[var(--background)] border border-[var(--border)] px-1.5 py-0.5 text-[var(--muted-foreground)]">${isConversao ? 'Somente pagos' : 'Pago + A receber'}</span>
@@ -2252,7 +2284,7 @@ function renderOverview() {
 
     if (showLiq) {
       cards.push(`
-        <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between gap-2.5" style="border-top: 3px solid #7D6B91;">
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between gap-2.5" style="border-top: 3px solid #7C3AED;">
           <div class="flex items-center justify-between gap-2">
             <h3 class="kpi-title">Caixa</h3>
             <span class="rounded-md bg-[var(--background)] border border-[var(--border)] px-1.5 py-0.5 text-[var(--muted-foreground)]">${st.hasRealLiq ? 'Pós-taxas' : 'Valor Pago'}</span>
@@ -2273,10 +2305,10 @@ function renderOverview() {
     }
 
     cards.push(`
-      <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between gap-2.5" style="border-top: 3px solid #66CDAA;">
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between gap-2.5" style="border-top: 3px solid #0ea5e9;">
         <div class="flex items-center justify-between gap-2">
           <h3 class="kpi-title flex items-center gap-1.5">
-            <span class="h-2.5 w-2.5 rounded-full inline-block shrink-0" style="background:#66CDAA;"></span>
+            <span class="h-2.5 w-2.5 rounded-full inline-block shrink-0" style="background:#0ea5e9;"></span>
             Novas Vendas
           </h3>
           <span class="badge-blue rounded-md px-1.5 py-0.5 font-medium tabular-nums">${fmtPct(pctNovas)}</span>
@@ -2326,13 +2358,13 @@ function renderOverview() {
       const prevCSt = computeCommissionStats(prevRows, profile.commission);
       cards.push(`
         <div onclick="if(getAllowedTabs().includes('commissions')) switchTab('commissions')"
-          class="rounded-xl border bg-[var(--card)] p-4 flex flex-col justify-between gap-2.5 cursor-pointer transition" style="border-color: rgba(125,107,145,0.45); border-top: 3px solid #7D6B91;">
+          class="rounded-xl border bg-[var(--card)] p-4 flex flex-col justify-between gap-2.5 cursor-pointer transition" style="border-color: rgba(124,58,237,0.45); border-top: 3px solid #7C3AED;">
           <div class="flex items-center justify-between gap-2">
             <h3 class="kpi-title">Minha Comissão</h3>
             <span class="badge-planos rounded-md px-1.5 py-0.5 font-semibold tabular-nums">${fmtRate(cSt.rate)}</span>
           </div>
           <div>
-            <div class="kpi-number font-bold tracking-tight tabular-nums" style="color:#5B4A6D;">${fmtBRL(cSt.totalComm)}</div>
+            <div class="kpi-number font-bold tracking-tight tabular-nums" style="color:#5B21B6;">${fmtBRL(cSt.totalComm)}</div>
             <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
               ${prevRows.length > 0 ? getDeltaBadge(cSt.totalComm, prevCSt.totalComm, prevLbl) : ''}
               <span class="text-[var(--muted-foreground)] tabular-nums">Base: ${fmtBRLShort(cSt.totalBase)}</span>
@@ -2340,7 +2372,7 @@ function renderOverview() {
           </div>
           <div class="pt-2 border-t border-[var(--border)]/70 flex items-center justify-between text-[var(--muted-foreground)]">
             <span class="truncate">${COMM_BASE_LABELS[cSt.baseMode] || 'Valor Pago'}</span>
-            <span class="font-medium shrink-0" style="color:#6C5B7B;">Detalhes →</span>
+            <span class="font-medium shrink-0" style="color:#6D28D9;">Detalhes →</span>
           </div>
         </div>
       `);
@@ -2363,15 +2395,15 @@ function renderOverview() {
 
     document.getElementById('composition-total').textContent = `Total: ${fmtBRL(st.bruto)}`;
     document.getElementById('composition-bar').innerHTML = `
-      ${pB > 0 ? `<div onclick="setTypeFilter(state.typeFilter==='blue'?'all':'blue')" style="width:${pB}%; background:#66CDAA" class="h-full cursor-pointer hover:opacity-85 transition" title="Novas Vendas: ${fmtBRL(st.novasVal)}"></div>` : ''}
+      ${pB > 0 ? `<div onclick="setTypeFilter(state.typeFilter==='blue'?'all':'blue')" style="width:${pB}%; background:#0ea5e9" class="h-full cursor-pointer hover:opacity-85 transition" title="Novas Vendas: ${fmtBRL(st.novasVal)}"></div>` : ''}
       ${pY > 0 ? `<div onclick="setTypeFilter(state.typeFilter==='prev'?'all':'prev')" style="width:${pY}%; background:#F9E79F" class="h-full cursor-pointer hover:opacity-85 transition" title="Repasse do Cartão: ${fmtBRL(st.yellowVal)}"></div>` : ''}
       ${pW > 0 ? `<div onclick="setTypeFilter(state.typeFilter==='prev'?'all':'prev')" style="width:${pW}%; background:#B8C0CC" class="h-full cursor-pointer hover:opacity-85 transition" title="Boleto / Outros: ${fmtBRL(st.whiteVal)}"></div>` : ''}
-      ${pP > 0 ? `<div onclick="setTypeFilter(state.typeFilter==='planos'?'all':'planos')" style="width:${pP}%; background:#7D6B91" class="h-full cursor-pointer hover:opacity-85 transition" title="Planos (Convênios): ${fmtBRL(st.planosVal)}"></div>` : ''}
+      ${pP > 0 ? `<div onclick="setTypeFilter(state.typeFilter==='planos'?'all':'planos')" style="width:${pP}%; background:#7C3AED" class="h-full cursor-pointer hover:opacity-85 transition" title="Planos (Convênios): ${fmtBRL(st.planosVal)}"></div>` : ''}
     `;
     const legendItems = [
       `<button onclick="setTypeFilter(state.typeFilter==='blue'?'all':'blue')" class="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--background)]/70 px-3 py-2 text-left hover:border-[var(--aqua)] transition cursor-pointer">
         <div class="flex items-center gap-2 min-w-0">
-          <span class="h-2.5 w-2.5 rounded-full shrink-0" style="background:#66CDAA;"></span>
+          <span class="h-2.5 w-2.5 rounded-full shrink-0" style="background:#0ea5e9;"></span>
           <div class="truncate">
             <div class="font-medium truncate">Novas Vendas</div>
             <div class="text-[var(--muted-foreground)]">${st.novasCnt} vendas • ${fmtPct(pB)}</div>
@@ -2405,7 +2437,7 @@ function renderOverview() {
     if (!isBwb || st.planosCnt > 0) {
       legendItems.push(`<button onclick="setTypeFilter(state.typeFilter==='planos'?'all':'planos')" class="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--background)]/70 px-3 py-2 text-left hover:border-[var(--purple)] transition cursor-pointer">
         <div class="flex items-center gap-2 min-w-0">
-          <span class="h-2.5 w-2.5 rounded-full shrink-0" style="background:#7D6B91;"></span>
+          <span class="h-2.5 w-2.5 rounded-full shrink-0" style="background:#7C3AED;"></span>
           <div class="truncate">
             <div class="font-medium truncate">Planos (Convênios)</div>
             <div class="text-[var(--muted-foreground)]">${st.planosCnt} repasses • ${fmtPct(pP)}</div>
@@ -2446,7 +2478,7 @@ function renderOverview() {
       card: 'card-bd-dentist',
       show: sec.byDentist !== false,
       fn: () => renderBreakdown('breakdown-dentist', rows, 'dentist', 'dentists', true, false, {
-        primary: '#7D6B91',       // Roxo Nova York = Novas Vendas
+        primary: '#7C3AED',       // Roxo Nova York = Novas Vendas
         secondary: '#F9E79F',     // Amarelo Manteiga = Repasse do Cartão
         secondaryBorder: '#DFC45E'
       })
@@ -2455,7 +2487,7 @@ function renderOverview() {
       card: 'card-bd-payment',
       show: sec.byPayment !== false,
       fn: () => renderBreakdown('breakdown-payment', rows, 'payment', 'payments', false, showLiq, {
-        primary: '#66CDAA',
+        primary: '#0ea5e9',
         secondary: '#F9E79F',
         secondaryBorder: '#DFC45E'
       })
@@ -2464,7 +2496,7 @@ function renderOverview() {
       card: 'card-bd-origin',
       show: sec.byOrigin !== false,
       fn: () => renderBreakdown('breakdown-origin', rows, 'origin', 'origins', true, false, {
-        primary: '#66CDAA',
+        primary: '#0ea5e9',
         secondary: '#F9E79F',
         secondaryBorder: '#DFC45E'
       })
@@ -2499,7 +2531,7 @@ function renderEvolutionChart(rows) {
   const useMonth = state.evoGran === 'month' || (state.evoGran === 'auto' && uniqueMonths.size > 2);
   const mode = showLiq ? state.evoMode : 'type';
   document.getElementById('evo-subtitle').textContent =
-    (mode === 'type' ? 'Novas Vendas (verde água) + Repasse do Cartão (amarelo manteiga) + Planos (roxo)' : 'Faturamento Bruto vs. Caixa')
+    (mode === 'type' ? 'Novas Vendas (azul) + Repasse do Cartão (amarelo manteiga) + Planos (roxo)' : 'Faturamento Bruto vs. Caixa')
     + (useMonth ? ' — agrupado por mês' : ' — agrupado por dia');
 
   const map = new Map();
@@ -2554,16 +2586,16 @@ function renderEvolutionChart(rows) {
       barsSvg += `
         <g class="cursor-pointer"
           onmousemove="showTooltip(event, \`<div class='font-semibold mb-1'>${fullLbl}</div>
-            <div class='flex justify-between gap-4'><span style='color:#3E9E7F'>● Novas Vendas:</span><strong class='tabular-nums'>${fmtBRL(d.novas)}</strong></div>
+            <div class='flex justify-between gap-4'><span style='color:#0284c7'>● Novas Vendas:</span><strong class='tabular-nums'>${fmtBRL(d.novas)}</strong></div>
             <div class='flex justify-between gap-4'><span style='color:#9A7B16'>● Repasse do Cartão:</span><strong class='tabular-nums'>${fmtBRL(d.prev)}</strong></div>
-            ${d.planos>0?`<div class='flex justify-between gap-4'><span style='color:#7D6B91'>● Planos:</span><strong class='tabular-nums'>${fmtBRL(d.planos)}</strong></div>`:''}
+            ${d.planos>0?`<div class='flex justify-between gap-4'><span style='color:#7C3AED'>● Planos:</span><strong class='tabular-nums'>${fmtBRL(d.planos)}</strong></div>`:''}
             <div class='border-t border-[var(--border)] mt-1 pt-1 flex justify-between gap-4'><span>Total Bruto:</span><strong class='tabular-nums'>${fmtBRL(d.bruto)}</strong></div>
             ${liqRow}\`)"
           onmouseleave="hideTooltip()">
           <rect x="${cx - step/2}" y="${padT}" width="${step}" height="${plotH}" fill="transparent" />
-          ${hPl > 0 ? `<rect x="${cx - barW/2}" y="${yPl}" width="${barW}" height="${hPl}" fill="#7D6B91" rx="2" />` : ''}
+          ${hPl > 0 ? `<rect x="${cx - barW/2}" y="${yPl}" width="${barW}" height="${hPl}" fill="#7C3AED" rx="2" />` : ''}
           ${hP > 0 ? `<rect x="${cx - barW/2}" y="${yP}" width="${barW}" height="${hP}" fill="#F9E79F" stroke="#DFC45E" stroke-width="0.7" rx="2" />` : ''}
-          ${hN > 0 ? `<rect x="${cx - barW/2}" y="${yN}" width="${barW}" height="${hN}" fill="#66CDAA" rx="2" />` : ''}
+          ${hN > 0 ? `<rect x="${cx - barW/2}" y="${yN}" width="${barW}" height="${hN}" fill="#0ea5e9" rx="2" />` : ''}
         </g>
       `;
     } else {
@@ -2573,13 +2605,13 @@ function renderEvolutionChart(rows) {
       barsSvg += `
         <g class="cursor-pointer"
           onmousemove="showTooltip(event, \`<div class='font-semibold mb-1'>${fullLbl}</div>
-            <div class='flex justify-between gap-4'><span style='color:#3E9E7F'>● Valor Bruto:</span><strong class='tabular-nums'>${fmtBRL(d.bruto)}</strong></div>
-            <div class='flex justify-between gap-4'><span style='color:#7D6B91'>● Caixa:</span><strong class='tabular-nums'>${fmtBRL(d.liq)}</strong></div>
+            <div class='flex justify-between gap-4'><span style='color:#0284c7'>● Valor Bruto:</span><strong class='tabular-nums'>${fmtBRL(d.bruto)}</strong></div>
+            <div class='flex justify-between gap-4'><span style='color:#7C3AED'>● Caixa:</span><strong class='tabular-nums'>${fmtBRL(d.liq)}</strong></div>
             <div class='text-[var(--muted-foreground)] mt-1'>${d.cnt} lançamentos</div>\`)"
           onmouseleave="hideTooltip()">
           <rect x="${cx - step/2}" y="${padT}" width="${step}" height="${plotH}" fill="transparent" />
-          <rect x="${cx - half - 1}" y="${padT + plotH - hB}" width="${half}" height="${hB}" fill="#66CDAA" rx="2" />
-          <rect x="${cx + 1}" y="${padT + plotH - hL}" width="${half}" height="${hL}" fill="#7D6B91" rx="2" />
+          <rect x="${cx - half - 1}" y="${padT + plotH - hB}" width="${half}" height="${hB}" fill="#0ea5e9" rx="2" />
+          <rect x="${cx + 1}" y="${padT + plotH - hL}" width="${half}" height="${hL}" fill="#7C3AED" rx="2" />
         </g>
       `;
     }
@@ -2591,18 +2623,18 @@ function renderEvolutionChart(rows) {
 
   const legendHtml = mode === 'type'
     ? `<div class="flex flex-wrap items-center gap-4 text-[var(--muted-foreground)] pt-1.5">
-         <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm inline-block" style="background:#66CDAA;"></span>Novas Vendas</span>
+         <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm inline-block" style="background:#0ea5e9;"></span>Novas Vendas</span>
          <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm inline-block border" style="background:#F9E79F; border-color:#DFC45E;"></span>Repasse do Cartão</span>
-         <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm inline-block" style="background:#7D6B91;"></span>Planos (Convênios)</span>
+         <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm inline-block" style="background:#7C3AED;"></span>Planos (Convênios)</span>
        </div>`
     : `<div class="flex flex-wrap items-center gap-4 text-[var(--muted-foreground)] pt-1.5">
-         <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm inline-block" style="background:#66CDAA;"></span>Valor Bruto</span>
-         <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm inline-block" style="background:#7D6B91;"></span>Caixa</span>
+         <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm inline-block" style="background:#0ea5e9;"></span>Valor Bruto</span>
+         <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm inline-block" style="background:#7C3AED;"></span>Caixa</span>
        </div>`;
 
   const svgMinW = items.length > 18 ? '520px' : '100%';
   container.innerHTML = `
-    <svg viewBox="0 0 ${W} ${H}" class="w-full h-auto select-none" style="max-height:205px; min-width:${svgMinW};">
+    <svg viewBox="0 0 ${W} ${H}" class="evo-chart-svg w-full h-auto select-none" style="min-width:${svgMinW};">
       ${gridSvg}
       ${barsSvg}
     </svg>
@@ -2611,7 +2643,7 @@ function renderEvolutionChart(rows) {
 }
 
 function renderBreakdown(containerId, rows, field, setKey, showBlueSplit = true, showFeeRate = false, splitColors = null) {
-  const palette = splitColors || { primary: '#66CDAA', secondary: '#F9E79F', secondaryBorder: '#DFC45E' };
+  const palette = splitColors || { primary: '#0ea5e9', secondary: '#F9E79F', secondaryBorder: '#DFC45E' };
   const showLiq = Boolean(getEffectivePerms().metrics?.showLiquido);
   const el = document.getElementById(containerId);
   if (!el) return;
@@ -2671,7 +2703,7 @@ function renderBreakdown(containerId, rows, field, setKey, showBlueSplit = true,
               <div style="width:${100 - blueShare}%; background:${palette.secondary}; box-shadow: inset 0 0 0 1px ${palette.secondaryBorder};" class="h-full"></div>
             </div>
           ` : `
-            <div style="width:${barW}%; background:${isBruto ? palette.primary : '#7D6B91'}" class="h-full rounded-full"></div>
+            <div style="width:${barW}%; background:${isBruto ? palette.primary : '#7C3AED'}" class="h-full rounded-full"></div>
           `}
         </div>
         <div class="mt-1 flex flex-wrap items-center justify-between gap-2 text-[var(--muted-foreground)] tabular-nums">
@@ -2754,7 +2786,7 @@ function renderCommissionsChartSVG(rows, commCfg) {
           <div class='text-[var(--muted-foreground)] mt-1'>${d.cnt} lançamentos</div>\`)"
         onmouseleave="hideTooltip()">
         <rect x="${cx - step/2}" y="${padT}" width="${step}" height="${plotH}" fill="transparent" />
-        <rect x="${cx - barW/2}" y="${padT + plotH - h}" width="${barW}" height="${h}" fill="#66CDAA" rx="3" />
+        <rect x="${cx - barW/2}" y="${padT + plotH - h}" width="${barW}" height="${h}" fill="#0ea5e9" rx="3" />
       </g>
     `;
     if (i % labelEvery === 0 || i === items.length - 1) {
@@ -2964,13 +2996,13 @@ function renderCommissions() {
     ` : `
       <!-- 4 Commission KPIs -->
       <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
-        <div class="rounded-xl border bg-[var(--card)] p-4 flex flex-col justify-between gap-2" style="border-color: rgba(125,107,145,0.45); border-top: 3px solid #7D6B91;">
+        <div class="rounded-xl border bg-[var(--card)] p-4 flex flex-col justify-between gap-2" style="border-color: rgba(124,58,237,0.45); border-top: 3px solid #7C3AED;">
           <div class="flex items-center justify-between gap-2">
             <h3 class="kpi-title">Comissão no Período</h3>
             <span class="badge-planos rounded-md px-1.5 py-0.5 font-semibold tabular-nums">${fmtRate(cSt.rate)}</span>
           </div>
           <div>
-            <div class="kpi-number font-bold tracking-tight tabular-nums" style="color:#5B4A6D;">${fmtBRL(cSt.totalComm)}</div>
+            <div class="kpi-number font-bold tracking-tight tabular-nums" style="color:#5B21B6;">${fmtBRL(cSt.totalComm)}</div>
             <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
               ${prevRows.length > 0 ? getDeltaBadge(cSt.totalComm, prevCSt.totalComm, prevLbl) : ''}
               <span class="text-[var(--muted-foreground)] tabular-nums">${cSt.count} lanç.</span>
@@ -2978,7 +3010,7 @@ function renderCommissions() {
           </div>
         </div>
 
-        <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between gap-2" style="border-top: 3px solid #7D6B91;">
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between gap-2" style="border-top: 3px solid #7C3AED;">
           <h3 class="kpi-title">Valor Base Comissionável</h3>
           <div>
             <div class="kpi-number font-bold tracking-tight tabular-nums">${fmtBRL(cSt.totalBase)}</div>
@@ -2986,9 +3018,9 @@ function renderCommissions() {
           </div>
         </div>
 
-        <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between gap-2" style="border-top: 3px solid #66CDAA;">
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between gap-2" style="border-top: 3px solid #0ea5e9;">
           <div class="flex items-center justify-between gap-2">
-            <h3 class="kpi-title flex items-center gap-1.5"><span class="h-2 w-2 rounded-full inline-block" style="background:#66CDAA;"></span>Novas Vendas</h3>
+            <h3 class="kpi-title flex items-center gap-1.5"><span class="h-2 w-2 rounded-full inline-block" style="background:#0ea5e9;"></span>Novas Vendas</h3>
             <span class="badge-blue rounded px-1.5 py-0.5 tabular-nums">${cSt.blueCnt}</span>
           </div>
           <div>
@@ -3051,7 +3083,7 @@ function renderCommissions() {
                 : slice.map(r => {
                     const rowCls = r.color === 'B' ? 'row-blue' : (r.color === 'Y' ? 'row-yellow' : (isPlanosRecord(r) ? 'row-planos' : 'row-white'));
                     const badge = r.color === 'B'
-                      ? `<span class="badge-blue inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium whitespace-nowrap"><span class="h-1.5 w-1.5 rounded-full" style="background:#3E9E7F;"></span>Nova Venda</span>`
+                      ? `<span class="badge-blue inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium whitespace-nowrap"><span class="h-1.5 w-1.5 rounded-full" style="background:#0284c7;"></span>Nova Venda</span>`
                       : r.color === 'W'
                         ? `<span class="badge-white inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium whitespace-nowrap">Linha Branca</span>`
                         : isPlanosRecord(r)
@@ -3153,7 +3185,7 @@ function renderCompare() {
   document.getElementById('compare-window-desc').textContent =
     `Comparando exatamente o intervalo ${bounds.label} em ${years.join(', ')}${includePlanos ? '' : ' (sem Planos/Convênios)'}${hasAnyDimFilter() ? ' • com filtros ativos aplicados' : ''}.`;
 
-  const yearColors = { 2024: '#7D6B91', 2025: '#DFC45E', 2026: '#66CDAA' };
+  const yearColors = { 2024: '#7C3AED', 2025: '#DFC45E', 2026: '#0ea5e9' };
   const byYear = {};
   for (const yr of [2024, 2025, 2026]) {
     const yStart = `${yr}-${bounds.mdStart}`;
@@ -3499,7 +3531,7 @@ function renderRecords() {
       <div class="font-semibold text-sm tabular-nums">${st.count.toLocaleString('pt-BR')}</div>
     </div>`,
     `<div class="rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2">
-      <div class="text-[var(--muted-foreground)] flex items-center gap-1"><span class="h-2 w-2 rounded-full inline-block" style="background:#66CDAA;"></span>Novas Vendas</div>
+      <div class="text-[var(--muted-foreground)] flex items-center gap-1"><span class="h-2 w-2 rounded-full inline-block" style="background:#0ea5e9;"></span>Novas Vendas</div>
       <div class="font-semibold tabular-nums">${fmtBRL(st.novasVal)}</div>
     </div>`,
     `<div class="rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2">
@@ -3539,7 +3571,7 @@ function renderRecords() {
       const badge = isPlanosRecord(r)
         ? `<span class="badge-planos inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium whitespace-nowrap">Planos</span>`
         : r.color === 'B'
-          ? `<span class="badge-blue inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium whitespace-nowrap"><span class="h-1.5 w-1.5 rounded-full" style="background:#3E9E7F;"></span>Nova Venda</span>`
+          ? `<span class="badge-blue inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium whitespace-nowrap"><span class="h-1.5 w-1.5 rounded-full" style="background:#0284c7;"></span>Nova Venda</span>`
           : r.color === 'Y'
             ? `<span class="badge-yellow inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium whitespace-nowrap"><span class="h-1.5 w-1.5 rounded-full" style="background:#B59224;"></span>Repasse do Cartão</span>`
             : `<span class="badge-white inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium whitespace-nowrap">${isBwb ? 'Linha Branca' : 'Boleto / Outros'}</span>`;
@@ -4648,10 +4680,10 @@ function buildStandaloneHtmlString(authVaultStr) {
       --card-border: #E2E5EC;
       --foreground: #1F2430;
       --muted-foreground: #5E6575;
-      --primary: #7D6B91;
+      --primary: #7C3AED;
       --primary-foreground: #FFFFFF;
-      --link: #6C5B7B;
-      --success: #4BB592;
+      --link: #6D28D9;
+      --success: #059669;
       --warning: #B59224;
       --error: #C94A4A;
     }
@@ -4968,10 +5000,10 @@ function ensureStandaloneTheme() {
       '--card-border': '#E2E5EC',
       '--foreground': '#1F2430',
       '--muted-foreground': '#5E6575',
-      '--primary': '#7D6B91',
+      '--primary': '#7C3AED',
       '--primary-foreground': '#FFFFFF',
-      '--link': '#6C5B7B',
-      '--success': '#4BB592',
+      '--link': '#6D28D9',
+      '--success': '#059669',
       '--warning': '#B59224',
       '--error': '#C94A4A'
     };
