@@ -533,7 +533,7 @@
           <div class="flex items-start justify-between gap-2">
             <div>
               <h2>Por Origem do Paciente</h2>
-              <p class="text-[var(--muted-foreground)]">Acumulado do mês • Particular, convênios e conversões</p>
+              <p class="text-[var(--muted-foreground)]">Acumulado do mês • Assim, Amil e SulAmérica = conversão de plano para particular</p>
             </div>
             <span class="breakdown-metric-pill shrink-0 rounded-full border border-[var(--border)] px-2 py-0.5 text-[var(--muted-foreground)]">Mês • Valor Bruto</span>
           </div>
@@ -543,7 +543,7 @@
 
       <!-- Footnote on Caixa -->
       <p id="overview-liq-footnote" class="text-[var(--muted-foreground)] px-1">
-        * <strong>Valor Bruto</strong> = Valor Pago + A Receber (corresponde ao Total Dia da planilha). <strong>Caixa</strong> = coluna Líquido (já descontando taxas de maquininha/repasse; registrada na planilha a partir de Jan/2026 — para períodos de 2024 e 2025 exibe o Valor Pago).
+        * <strong>Faturamento Bruto</strong> = colunas Valor Pago + A Receber (ou Valor Fechado) da planilha. <strong>Caixa</strong> = coluna verde (Valor Líquido pós-taxas da maquininha — o total da coluna verde não entra como faturamento). O paciente <strong>"Planos"</strong> representa o recebimento mensal dos convênios; origens <strong>Assim, Amil e SulAmérica</strong> representam conversões de plano para particular.
       </p>
     </div>
 
@@ -1614,11 +1614,65 @@ async function compressToB64(obj) {
   return btoa(bin);
 }
 
+function cleanCorruptedPlanosFromCompact(compact) {
+  if (!compact || !Array.isArray(compact.r) || compact.r.length === 0) return { compact, removedCount: 0 };
+  // Detecta e remove registros "Planos" gravados por engano com o total mensal da coluna verde (Líquido)
+  const nonPlanosLiqByMonth = new Map();
+  const nonPlanosCntByMonth = new Map();
+  for (const row of compact.r) {
+    const color = row[10];
+    const pNorm = normText(row[1]);
+    const isPl = color === 'P' || pNorm === 'planos' || pNorm === 'planos (convenios)' || pNorm === 'plano';
+    if (isPl) continue;
+    const ym = String(row[0] || '').slice(0, 7);
+    const vp = Number(row[3]) || 0;
+    const liqRaw = row[5];
+    const liq = (liqRaw !== null && liqRaw !== undefined) ? (Number(liqRaw) || 0) : vp;
+    nonPlanosLiqByMonth.set(ym, (nonPlanosLiqByMonth.get(ym) || 0) + liq);
+    nonPlanosCntByMonth.set(ym, (nonPlanosCntByMonth.get(ym) || 0) + 1);
+  }
+
+  let removedCount = 0;
+  const cleanedRows = compact.r.filter(row => {
+    const color = row[10];
+    const pNorm = normText(row[1]);
+    const isPl = color === 'P' || pNorm === 'planos' || pNorm === 'planos (convenios)' || pNorm === 'plano';
+    if (!isPl) return true;
+    const vf = Number(row[2]) || 0;
+    const vp = Number(row[3]) || 0;
+    const ar = Number(row[4]) || 0;
+    const ym = String(row[0] || '').slice(0, 7);
+    const sumOtherLiq = nonPlanosLiqByMonth.get(ym) || 0;
+    const otherCnt = nonPlanosCntByMonth.get(ym) || 0;
+    // Se a linha "Planos" tem vf=0, ar=0 e vp praticamente idêntico à soma da coluna verde (Líquido) do mês,
+    // trata-se do total líquido da coluna verde na linha 2 — NÃO é faturamento de convênios!
+    if (vf === 0 && ar === 0 && vp > 0 && otherCnt >= 2 && sumOtherLiq > 100) {
+      const diff = Math.abs(vp - sumOtherLiq);
+      if (diff <= 1.00 || (diff / sumOtherLiq) <= 0.005) {
+        removedCount++;
+        return false;
+      }
+    }
+    return true;
+  });
+
+  if (removedCount === 0) return { compact, removedCount: 0 };
+  return {
+    compact: {
+      ...compact,
+      meta: { ...(compact.meta || {}), totalRows: cleanedRows.length },
+      r: cleanedRows
+    },
+    removedCount
+  };
+}
+
 function hydrateCompact(compact) {
-  RAW_COMPACT = compact;
-  META = compact.meta || {};
-  LEGACY_SUMMARY = compact.legacy || {};
-  const { o, f, p, d, r } = compact;
+  const { compact: sanitized } = cleanCorruptedPlanosFromCompact(compact);
+  RAW_COMPACT = sanitized;
+  META = sanitized.meta || {};
+  LEGACY_SUMMARY = sanitized.legacy || {};
+  const { o, f, p, d, r } = sanitized;
   ALL_RECORDS = r.map((row, idx) => {
     const vf = Number(row[2]) || 0;
     const vp = Number(row[3]) || 0;
@@ -1626,7 +1680,8 @@ function hydrateCompact(compact) {
     const liqRaw = row[5];
     const hasLiq = liqRaw !== null && liqRaw !== undefined;
     const liq = hasLiq ? (Number(liqRaw) || 0) : vp;
-    const bruto = Math.round((vp + ar) * 100) / 100;
+    // Faturamento Bruto considera exclusivamente Valor Pago + A Receber (ou Valor Fechado) — nunca a coluna verde (Líquido)
+    const bruto = (vp + ar) > 0 ? Math.round((vp + ar) * 100) / 100 : vf;
     return {
       id: idx,
       date: row[0],
@@ -1678,7 +1733,7 @@ function isConversaoOrigin(origin) {
 }
 
 function isConversaoRecord(r) {
-  return Boolean(r && isConversaoOrigin(r.origin) && (Number(r.vp) || 0) > 0);
+  return Boolean(r && !isPlanosRecord(r) && isConversaoOrigin(r.origin) && (Number(r.vp) || 0) > 0);
 }
 
 function matchesDimensionalFilters(r, ignoreField = null) {
@@ -2451,7 +2506,7 @@ function renderOverview() {
     <span class="font-medium text-[var(--foreground)]">Período dos cards: ${periodLabel}</span>
     <span>•</span>
     <span class="tabular-nums">${st.count.toLocaleString('pt-BR')} lançamentos filtrados</span>
-    ${isConversao ? `<span>•</span><span class="font-medium" style="color:#6D28D9;">Conversão (Valores Pagos — Assim, Amil, SulAmérica)</span>` : ''}
+    ${isConversao ? `<span>•</span><span class="font-medium" style="color:#6D28D9;">Conversão de plano para particular (Valores Pagos — Assim, Amil, SulAmérica)</span>` : ''}
   `;
   const jumpCmp = document.getElementById('btn-jump-compare');
   if (jumpCmp) jumpCmp.classList.toggle('hidden', !getAllowedTabs().includes('compare'));
@@ -2468,7 +2523,7 @@ function renderOverview() {
       cards.push(`
         <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between gap-2.5" style="border-top: 3px solid #7C3AED;">
           <div class="flex items-center justify-between gap-2">
-            <h3 class="kpi-title">${isConversao ? 'Conversão (Pagos)' : 'Faturamento Bruto'}</h3>
+            <h3 class="kpi-title">${isConversao ? 'Conversão (Plano → Particular)' : 'Faturamento Bruto'}</h3>
             <span class="rounded-md bg-[var(--background)] border border-[var(--border)] px-1.5 py-0.5 text-[var(--muted-foreground)]">${isConversao ? 'Somente pagos' : 'Pago + A receber'}</span>
           </div>
           <div>
@@ -2820,6 +2875,7 @@ function renderBreakdown(containerId, rows, field, setKey, showBlueSplit = true,
           <div class="flex items-center gap-1.5 min-w-0">
             <span class="font-medium truncate">${escHtml(item.name)}</span>
             <span class="text-[var(--muted-foreground)] shrink-0">(${item.cnt})</span>
+            ${field === 'origin' && isConversaoOrigin(item.name) ? `<span class="shrink-0 rounded px-1.5 py-0.2 text-[10px] font-medium" style="background:rgba(14,165,233,0.14); color:#0284c7;">Conversão</span>` : ''}
             ${showFeeRate && showLiq && feePct > 0.05 ? `<span class="rounded bg-[var(--background)] border border-[var(--border)] px-1 py-0.2 text-[var(--muted-foreground)]">taxa ~${feePct.toFixed(1).replace('.',',')}%</span>` : ''}
           </div>
           <div class="flex items-baseline gap-2 shrink-0 tabular-nums">
@@ -3993,11 +4049,18 @@ async function parseXlsxFile(file) {
       const b = String(cells.B || '').trim();
       if (!b || b.toLowerCase() === 'paciente') continue;
       if (normText(b) === 'planos') {
-        const vp = Math.round((Number(cells.D) || Number(cells.C) || Number(cells.F) || 0) * 100) / 100;
-        if (vp > 0) {
+        // NUNCA ler cells.F (coluna verde = total líquido dos recebimentos do mês na linha 2)!
+        // Ler exclusivamente as colunas de faturamento bruto: Valor fechado (C), Valor pago (D) e A receber (E).
+        const pVf = Math.round((Number(cells.C) || 0) * 100) / 100;
+        const pVp = Math.round((Number(cells.D) || 0) * 100) / 100;
+        const pAr = Math.round((Number(cells.E) || 0) * 100) / 100;
+        const pGross = (pVp + pAr) > 0 ? Math.round((pVp + pAr) * 100) / 100 : pVf;
+        if (pGross > 0) {
+          const rowVp = pVp > 0 ? pVp : (pAr > 0 ? 0 : pGross);
+          const rowAr = (pVp === 0 && pAr > 0) ? pAr : 0;
           const d = parseExcelDate(cells.A, yr);
-          if (d) out.push([d, 'Planos', 0, vp, 0, colMap.hasLiq ? vp : null, 'Plano', '', 'Convênio', 'Clínica (Planos)', 'P']);
-          else pendingPlanos.push(vp);
+          if (d) out.push([d, 'Planos', pVf, rowVp, rowAr, colMap.hasLiq ? rowVp : null, 'Planos (Convênios)', '', 'Convênio', 'Clínica (Planos)', 'P']);
+          else pendingPlanos.push({ vf: pVf, vp: rowVp, ar: rowAr });
         }
         continue;
       }
@@ -4006,8 +4069,8 @@ async function parseXlsxFile(file) {
       if (!d) continue;
       curMonth = d.slice(0, 7);
       if (pendingPlanos.length > 0) {
-        for (const pvp of pendingPlanos) {
-          out.push([curMonth + '-01', 'Planos', 0, pvp, 0, colMap.hasLiq ? pvp : null, 'Plano', '', 'Convênio', 'Clínica (Planos)', 'P']);
+        for (const pObj of pendingPlanos) {
+          out.push([curMonth + '-01', 'Planos', pObj.vf, pObj.vp, pObj.ar, colMap.hasLiq ? pObj.vp : null, 'Planos (Convênios)', '', 'Convênio', 'Clínica (Planos)', 'P']);
         }
         pendingPlanos = [];
       }
@@ -4037,8 +4100,8 @@ async function parseXlsxFile(file) {
       out.push([d, b, vf, vp, ar, liq, orig, fech, pg, dent, color]);
     }
     if (pendingPlanos.length > 0 && curMonth) {
-      for (const pvp of pendingPlanos) {
-        out.push([curMonth + '-01', 'Planos', 0, pvp, 0, colMap.hasLiq ? pvp : null, 'Plano', '', 'Convênio', 'Clínica (Planos)', 'P']);
+      for (const pObj of pendingPlanos) {
+        out.push([curMonth + '-01', 'Planos', pObj.vf, pObj.vp, pObj.ar, colMap.hasLiq ? pObj.vp : null, 'Planos (Convênios)', '', 'Convênio', 'Clínica (Planos)', 'P']);
       }
     }
     return out;
@@ -5937,9 +6000,11 @@ async function unlockSession(username, password, remember = false) {
       }
       await loadGitHubConfig(password);
 
-      const compact = await decompressB64(dataB64);
+      const rawCompact = await decompressB64(dataB64);
+      const cleaned = cleanCorruptedPlanosFromCompact(rawCompact);
+      const compact = cleaned.compact;
       ADMIN_FULL_COMPACT = compact;
-      CURRENT_B64 = dataB64;
+      CURRENT_B64 = cleaned.removedCount > 0 ? await compressToB64(compact) : dataB64;
       SESSION.isRealAdmin = true;
       SESSION.isAdmin = true;
       SESSION.impersonatingUser = null;
@@ -5995,9 +6060,11 @@ async function unlockSession(username, password, remember = false) {
     }
     await loadGitHubConfig(password);
 
-    const compact = await decompressB64(dataB64);
+    const rawCompact = await decompressB64(dataB64);
+    const cleaned = cleanCorruptedPlanosFromCompact(rawCompact);
+    const compact = cleaned.compact;
     ADMIN_FULL_COMPACT = compact;
-    CURRENT_B64 = dataB64;
+    CURRENT_B64 = cleaned.removedCount > 0 ? await compressToB64(compact) : dataB64;
     SESSION.isRealAdmin = true;
     SESSION.isAdmin = true;
     SESSION.impersonatingUser = null;
