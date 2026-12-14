@@ -336,14 +336,11 @@
         <button data-tab="overview" onclick="switchTab('overview')" class="tab-btn px-3 py-2.5 font-medium border-b-2 transition cursor-pointer border-[var(--primary)] text-[var(--foreground)] font-semibold">
           Visão Geral
         </button>
-        <button data-tab="comparison" onclick="switchTab('comparison')" class="tab-btn px-3 py-2.5 font-medium border-b-2 transition cursor-pointer flex items-center gap-1.5 border-transparent text-[var(--muted-foreground)]">
-          <span>Comparação</span>
-        </button>
         <button data-tab="commissions" onclick="switchTab('commissions')" class="tab-btn px-3 py-2.5 font-medium border-b-2 transition cursor-pointer flex items-center gap-1.5 border-transparent text-[var(--muted-foreground)]">
           <span>Comissões</span>
         </button>
         <button data-tab="compare" onclick="switchTab('compare')" class="tab-btn px-3 py-2.5 font-medium border-b-2 transition cursor-pointer flex items-center gap-1.5 border-transparent text-[var(--muted-foreground)]">
-          <span>Comparativo 2024 × 2025 × 2026</span>
+          <span>Comparativo</span>
         </button>
         <button data-tab="records" onclick="switchTab('records')" class="tab-btn px-3 py-2.5 font-medium border-b-2 transition cursor-pointer border-transparent text-[var(--muted-foreground)]">
           Lançamentos
@@ -452,8 +449,8 @@
       <!-- Period Banner + Quick Comparison Jump -->
       <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
         <div id="overview-period-info" class="flex flex-wrap items-center gap-2"></div>
-        <button id="btn-jump-compare" onclick="switchTab('comparison')" class="inline-flex items-center gap-1 font-medium text-[var(--link)] hover:underline cursor-pointer">
-          <span>Comparar períodos por datas</span>
+        <button id="btn-jump-compare" onclick="switchTab('compare')" class="inline-flex items-center gap-1 font-medium text-[var(--link)] hover:underline cursor-pointer">
+          <span>Ver Comparativo</span>
           <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"></path></svg>
         </button>
       </div>
@@ -548,112 +545,6 @@
       <p id="overview-liq-footnote" class="text-[var(--muted-foreground)] px-1">
         * <strong>Valor Bruto</strong> = Valor Pago + A Receber (corresponde ao Total Dia da planilha). <strong>Caixa</strong> = coluna Líquido (já descontando taxas de maquininha/repasse; registrada na planilha a partir de Jan/2026 — para períodos de 2024 e 2025 exibe o Valor Pago).
       </p>
-    </div>
-
-    <!-- ==================== TAB 1B: COMPARAÇÃO DE PERÍODOS ==================== -->
-    <div id="view-comparison" class="tab-view hidden space-y-5">
-      <!-- Calendar Selector Card -->
-      <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3.5">
-        <div class="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h2>Comparação de Períodos</h2>
-            <p id="cmp-period-summary" class="text-[var(--muted-foreground)] mt-0.5">Escolha dois intervalos no calendário abaixo para comparar faturamento, novas vendas, repasse do cartão, caixa e variação percentual.</p>
-          </div>
-          <button type="button" onclick="swapComparisonPeriods()"
-            class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 font-medium hover:border-[var(--primary)] transition cursor-pointer">
-            <span>⇄ Trocar A / B</span>
-          </button>
-        </div>
-
-        <!-- Quick Presets -->
-        <div class="flex flex-wrap items-center gap-1.5">
-          <span class="text-[var(--muted-foreground)] mr-1">Atalhos:</span>
-          <button type="button" data-cmppreset="today_vs_yesterday" onclick="applyComparisonPreset('today_vs_yesterday')" class="cmppreset-btn rounded-lg border border-[var(--border)] px-2.5 py-1 font-medium cursor-pointer bg-[var(--background)]">Hoje × Ontem</button>
-          <button type="button" data-cmppreset="month_vs_prev" onclick="applyComparisonPreset('month_vs_prev')" class="cmppreset-btn rounded-lg border border-[var(--border)] px-2.5 py-1 font-medium cursor-pointer bg-[var(--background)]">Mês atual × Mês anterior</button>
-          <button type="button" data-cmppreset="last7_vs_prev7" onclick="applyComparisonPreset('last7_vs_prev7')" class="cmppreset-btn rounded-lg border border-[var(--border)] px-2.5 py-1 font-medium cursor-pointer bg-[var(--background)]">Últimos 7d × 7 anteriores</button>
-          <button type="button" data-cmppreset="last30_vs_prev30" onclick="applyComparisonPreset('last30_vs_prev30')" class="cmppreset-btn rounded-lg border border-[var(--border)] px-2.5 py-1 font-medium cursor-pointer bg-[var(--background)]">Últimos 30d × 30 anteriores</button>
-          <button type="button" data-cmppreset="month_vs_lastyear" onclick="applyComparisonPreset('month_vs_lastyear')" class="cmppreset-btn rounded-lg border border-[var(--border)] px-2.5 py-1 font-medium cursor-pointer bg-[var(--background)]">Mês atual × Ano passado</button>
-        </div>
-
-        <!-- Dual Calendar Range Pickers -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-          <div class="rounded-xl border border-[var(--border)] bg-[var(--background)]/70 p-3 space-y-2" style="border-left: 4px solid #0ea5e9;">
-            <div class="flex items-center justify-between gap-2">
-              <span class="font-semibold flex items-center gap-1.5">
-                <span class="h-2.5 w-2.5 rounded-full inline-block" style="background:#0ea5e9;"></span>
-                Período A (Principal)
-              </span>
-              <span id="cmp-a-days" class="text-[var(--muted-foreground)] tabular-nums"></span>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <label for="cmp-a-start" class="text-[var(--muted-foreground)]">De</label>
-              <input id="cmp-a-start" type="date" onchange="onComparisonDateChange()"
-                class="flex-1 min-w-[130px] rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]">
-              <label for="cmp-a-end" class="text-[var(--muted-foreground)]">até</label>
-              <input id="cmp-a-end" type="date" onchange="onComparisonDateChange()"
-                class="flex-1 min-w-[130px] rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]">
-            </div>
-          </div>
-
-          <div class="rounded-xl border border-[var(--border)] bg-[var(--background)]/70 p-3 space-y-2" style="border-left: 4px solid #7C3AED;">
-            <div class="flex items-center justify-between gap-2">
-              <span class="font-semibold flex items-center gap-1.5">
-                <span class="h-2.5 w-2.5 rounded-full inline-block" style="background:#7C3AED;"></span>
-                Período B (Comparar com)
-              </span>
-              <span id="cmp-b-days" class="text-[var(--muted-foreground)] tabular-nums"></span>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <label for="cmp-b-start" class="text-[var(--muted-foreground)]">De</label>
-              <input id="cmp-b-start" type="date" onchange="onComparisonDateChange()"
-                class="flex-1 min-w-[130px] rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]">
-              <label for="cmp-b-end" class="text-[var(--muted-foreground)]">até</label>
-              <input id="cmp-b-end" type="date" onchange="onComparisonDateChange()"
-                class="flex-1 min-w-[130px] rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]">
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 4 Hero Comparison KPI Cards -->
-      <div id="cmp-kpi-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5"></div>
-
-      <!-- Visual Chart + Detailed Indicator Table -->
-      <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
-        <div class="xl:col-span-5 rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
-          <div>
-            <h3>Comparativo Visual — Período A × Período B</h3>
-            <p class="text-[var(--muted-foreground)]">Faturamento Bruto, Caixa, Novas Vendas, Repasse do Cartão e Planos</p>
-          </div>
-          <div id="cmp-bar-chart" class="w-full overflow-x-auto"></div>
-        </div>
-
-        <div class="xl:col-span-7 rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
-          <div>
-            <h3>Resumo Completo de Indicadores</h3>
-            <p class="text-[var(--muted-foreground)]">Valores absolutos, diferença em reais e variação percentual (A vs B)</p>
-          </div>
-          <div id="cmp-detail-table" class="overflow-x-auto"></div>
-        </div>
-      </div>
-
-      <!-- Per-Dentist & Per-Origin Comparison -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div id="cmp-card-dentist" class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
-          <div>
-            <h3>Comparação por Dentista</h3>
-            <p class="text-[var(--muted-foreground)]">Faturamento Bruto no Período A vs Período B</p>
-          </div>
-          <div id="cmp-dentist-table" class="overflow-x-auto"></div>
-        </div>
-        <div id="cmp-card-origin" class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
-          <div>
-            <h3>Comparação por Origem do Paciente</h3>
-            <p class="text-[var(--muted-foreground)]">Desempenho por canal no Período A vs Período B</p>
-          </div>
-          <div id="cmp-origin-table" class="overflow-x-auto"></div>
-        </div>
-      </div>
     </div>
 
     <!-- ==================== TAB 2: COMISSÕES ==================== -->
@@ -1134,9 +1025,8 @@
                 <div class="space-y-1.5">
                   <div class="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Abas do Menu</div>
                   <label class="flex items-center gap-2 cursor-pointer select-none"><input id="perm-tab-overview" type="checkbox" class="accent-[var(--primary)]"><span>Visão Geral</span></label>
-                  <label class="flex items-center gap-2 cursor-pointer select-none"><input id="perm-tab-comparison" type="checkbox" class="accent-[var(--primary)]"><span>Comparação (Períodos)</span></label>
                   <label class="flex items-center gap-2 cursor-pointer select-none"><input id="perm-tab-commissions" type="checkbox" class="accent-[var(--primary)]"><span>Comissões</span></label>
-                  <label class="flex items-center gap-2 cursor-pointer select-none"><input id="perm-tab-compare" type="checkbox" class="accent-[var(--primary)]"><span>Comparativo 2024–2026</span></label>
+                  <label class="flex items-center gap-2 cursor-pointer select-none"><input id="perm-tab-compare" type="checkbox" class="accent-[var(--primary)]"><span>Comparativo</span></label>
                   <label class="flex items-center gap-2 cursor-pointer select-none"><input id="perm-tab-records" type="checkbox" class="accent-[var(--primary)]"><span>Lançamentos (Tabela)</span></label>
                   <label class="flex items-center gap-2 cursor-pointer select-none"><input id="perm-tab-schedule" type="checkbox" class="accent-[var(--primary)]"><span>Agendamentos</span></label>
                 </div>
@@ -1424,28 +1314,28 @@ function fmtRate(v) {
 function makeDefaultPermissions(role) {
   if (role === 'admin') {
     return {
-      tabs: { overview: true, comparison: true, commissions: true, compare: true, records: true, schedule: true },
+      tabs: { overview: true, commissions: true, compare: true, records: true, schedule: true },
       sections: { kpis: true, composition: true, evolution: true, byDentist: true, byPayment: true, byOrigin: true, byClosedBy: true },
       metrics: { showBruto: true, showLiquido: true, showPatientNames: true, allowCsv: true, allowShareSummary: true }
     };
   }
   if (role === 'dentista') {
     return {
-      tabs: { overview: true, comparison: true, commissions: true, compare: true, records: true, schedule: false },
+      tabs: { overview: true, commissions: true, compare: true, records: true, schedule: false },
       sections: { kpis: true, composition: true, evolution: true, byDentist: false, byPayment: true, byOrigin: true, byClosedBy: false },
       metrics: { showBruto: true, showLiquido: false, showPatientNames: true, allowCsv: false, allowShareSummary: false }
     };
   }
   if (role === 'recepcao') {
     return {
-      tabs: { overview: true, comparison: false, commissions: true, compare: false, records: true, schedule: false },
+      tabs: { overview: true, commissions: true, compare: false, records: true, schedule: false },
       sections: { kpis: true, composition: true, evolution: true, byDentist: false, byPayment: true, byOrigin: false, byClosedBy: true },
       metrics: { showBruto: true, showLiquido: false, showPatientNames: true, allowCsv: false, allowShareSummary: false }
     };
   }
   // asb
   return {
-    tabs: { overview: true, comparison: false, commissions: true, compare: false, records: true, schedule: false },
+    tabs: { overview: true, commissions: true, compare: false, records: true, schedule: false },
     sections: { kpis: true, composition: false, evolution: true, byDentist: false, byPayment: false, byOrigin: false, byClosedBy: false },
     metrics: { showBruto: true, showLiquido: false, showPatientNames: true, allowCsv: false, allowShareSummary: false }
   };
@@ -1660,11 +1550,6 @@ const state = {
   evoMode: 'type', // 'type' | 'bruto_liq'
   evoGran: 'day', // always day-by-day for current month
   compareWindow: 'filter', // 'filter' | 'full_month' | 'ytd' | 'apr_dec'
-  cmpPreset: 'month_vs_prev',
-  cmpAStart: '',
-  cmpAEnd: '',
-  cmpBStart: '',
-  cmpBEnd: '',
   searchPatient: '',
   sortCol: 'date',
   sortDir: 'desc',
@@ -2185,11 +2070,10 @@ function onCompositionPeriodChange(val) {
 }
 
 function getAllowedTabs() {
-  if (SESSION.isAdmin) return ['overview', 'comparison', 'commissions', 'compare', 'records', 'schedule'];
+  if (SESSION.isAdmin) return ['overview', 'commissions', 'compare', 'records', 'schedule'];
   const t = getEffectivePerms().tabs || {};
   const list = [];
   if (t.overview) list.push('overview');
-  if (t.comparison ?? t.compare) list.push('comparison');
   if (t.commissions) list.push('commissions');
   if (t.compare) list.push('compare');
   if (t.records) list.push('records');
@@ -2214,11 +2098,6 @@ function switchTab(tab) {
   });
   const gf = document.getElementById('global-filters');
   if (gf) gf.classList.toggle('hidden', tab === 'schedule');
-  const gpr = document.getElementById('global-period-row');
-  if (gpr) gpr.classList.toggle('hidden', tab === 'comparison');
-  if (tab === 'comparison' && typeof initComparisonDatesIfNeeded === 'function') {
-    initComparisonDatesIfNeeded();
-  }
   renderActiveTab();
 }
 
@@ -2575,7 +2454,7 @@ function renderOverview() {
     ${isConversao ? `<span>•</span><span class="font-medium" style="color:#6D28D9;">Conversão (Valores Pagos — Assim, Amil, SulAmérica)</span>` : ''}
   `;
   const jumpCmp = document.getElementById('btn-jump-compare');
-  if (jumpCmp) jumpCmp.classList.toggle('hidden', !getAllowedTabs().includes('comparison'));
+  if (jumpCmp) jumpCmp.classList.toggle('hidden', !getAllowedTabs().includes('compare'));
 
   // Hero KPI Cards (clean — without previous-month comparison subtext)
   const kpiGrid = document.getElementById('kpi-grid');
@@ -3401,390 +3280,6 @@ function getMetricValue(st, metric) {
   if (metric === 'prev') return st.prevVal;
   if (metric === 'pago') return st.pago;
   return st.liq;
-}
-
-// ============================================================
-// 8B. RENDER TAB: COMPARAÇÃO DE PERÍODOS (CALENDÁRIO)
-// ============================================================
-function shiftIsoDays(iso, deltaDays) {
-  const dt = new Date(iso + 'T12:00:00');
-  dt.setDate(dt.getDate() + deltaDays);
-  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-}
-
-function countInclusiveDays(startIso, endIso) {
-  if (!startIso || !endIso) return 0;
-  const a = new Date(startIso + 'T12:00:00');
-  const b = new Date(endIso + 'T12:00:00');
-  const diff = Math.round((b - a) / 86400000);
-  return Math.abs(diff) + 1;
-}
-
-function formatDiffBRL(diff) {
-  const sign = diff > 0 ? '+' : (diff < 0 ? '-' : '');
-  return sign + fmtBRL(Math.abs(diff));
-}
-
-function formatRangeShort(startIso, endIso) {
-  if (!startIso || !endIso) return '—';
-  return startIso === endIso ? fmtDateBR(startIso) : `${fmtDateBR(startIso)} a ${fmtDateBR(endIso)}`;
-}
-
-function syncComparisonInputsFromState() {
-  const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
-  setVal('cmp-a-start', state.cmpAStart);
-  setVal('cmp-a-end', state.cmpAEnd);
-  setVal('cmp-b-start', state.cmpBStart);
-  setVal('cmp-b-end', state.cmpBEnd);
-}
-
-function computeComparisonPresetDates(preset) {
-  const todayIso = getLocalTodayISO();
-  const mb = getCurrentMonthBounds();
-  const maxInMonth = (META.maxDate && META.maxDate >= mb.start && META.maxDate <= mb.end)
-    ? META.maxDate
-    : (todayIso >= mb.start && todayIso <= mb.end ? todayIso : mb.end);
-
-  if (preset === 'today_vs_yesterday') {
-    const yest = shiftIsoDays(todayIso, -1);
-    return { aStart: todayIso, aEnd: todayIso, bStart: yest, bEnd: yest };
-  }
-  if (preset === 'last7_vs_prev7') {
-    const aEnd = maxInMonth;
-    const aStart = shiftIsoDays(aEnd, -6);
-    const bEnd = shiftIsoDays(aStart, -1);
-    const bStart = shiftIsoDays(bEnd, -6);
-    return { aStart, aEnd, bStart, bEnd };
-  }
-  if (preset === 'last30_vs_prev30') {
-    const aEnd = maxInMonth;
-    const aStart = shiftIsoDays(aEnd, -29);
-    const bEnd = shiftIsoDays(aStart, -1);
-    const bStart = shiftIsoDays(bEnd, -29);
-    return { aStart, aEnd, bStart, bEnd };
-  }
-  if (preset === 'month_vs_lastyear') {
-    const aStart = mb.start;
-    const aEnd = maxInMonth;
-    const y = parseInt(aStart.slice(0, 4), 10) - 1;
-    const m = parseInt(aStart.slice(5, 7), 10);
-    const dEnd = Math.min(parseInt(aEnd.slice(8, 10), 10), new Date(y, m, 0).getDate());
-    return {
-      aStart,
-      aEnd,
-      bStart: `${y}-${String(m).padStart(2, '0')}-01`,
-      bEnd: `${y}-${String(m).padStart(2, '0')}-${String(dEnd).padStart(2, '0')}`
-    };
-  }
-  // Default: 'month_vs_prev' (same day-count in previous month)
-  const aStart = mb.start;
-  const aEnd = maxInMonth;
-  let pm = parseInt(aStart.slice(5, 7), 10) - 1;
-  let py = parseInt(aStart.slice(0, 4), 10);
-  if (pm === 0) { pm = 12; py--; }
-  const maxDayPrev = new Date(py, pm, 0).getDate();
-  const dEnd = Math.min(parseInt(aEnd.slice(8, 10), 10), maxDayPrev);
-  return {
-    aStart,
-    aEnd,
-    bStart: `${py}-${String(pm).padStart(2, '0')}-01`,
-    bEnd: `${py}-${String(pm).padStart(2, '0')}-${String(dEnd).padStart(2, '0')}`
-  };
-}
-
-function initComparisonDatesIfNeeded() {
-  if (!state.cmpAStart || !state.cmpAEnd || !state.cmpBStart || !state.cmpBEnd) {
-    const d = computeComparisonPresetDates(state.cmpPreset || 'month_vs_prev');
-    state.cmpAStart = d.aStart;
-    state.cmpAEnd = d.aEnd;
-    state.cmpBStart = d.bStart;
-    state.cmpBEnd = d.bEnd;
-    syncComparisonInputsFromState();
-  }
-}
-
-function applyComparisonPreset(preset) {
-  state.cmpPreset = preset;
-  const d = computeComparisonPresetDates(preset);
-  state.cmpAStart = d.aStart;
-  state.cmpAEnd = d.aEnd;
-  state.cmpBStart = d.bStart;
-  state.cmpBEnd = d.bEnd;
-  syncComparisonInputsFromState();
-  renderComparison();
-}
-
-function onComparisonDateChange() {
-  state.cmpPreset = 'custom';
-  state.cmpAStart = document.getElementById('cmp-a-start')?.value || state.cmpAStart;
-  state.cmpAEnd = document.getElementById('cmp-a-end')?.value || state.cmpAEnd;
-  state.cmpBStart = document.getElementById('cmp-b-start')?.value || state.cmpBStart;
-  state.cmpBEnd = document.getElementById('cmp-b-end')?.value || state.cmpBEnd;
-  renderComparison();
-}
-
-function swapComparisonPeriods() {
-  initComparisonDatesIfNeeded();
-  [state.cmpAStart, state.cmpBStart] = [state.cmpBStart, state.cmpAStart];
-  [state.cmpAEnd, state.cmpBEnd] = [state.cmpBEnd, state.cmpAEnd];
-  state.cmpPreset = 'custom';
-  syncComparisonInputsFromState();
-  renderComparison();
-}
-
-function renderComparison() {
-  initComparisonDatesIfNeeded();
-  const profile = getEffectiveProfile();
-  const perms = getEffectivePerms();
-  const showBruto = perms.metrics?.showBruto !== false;
-  const showLiq = Boolean(perms.metrics?.showLiquido);
-  const isBwb = !SESSION.isAdmin && (profile.scope?.mode === 'blue_white_boleto' || profile.scope?.mode === 'blue_white');
-
-  // Highlight active comparison preset button
-  document.querySelectorAll('.cmppreset-btn').forEach(b => {
-    const active = b.dataset.cmppreset === state.cmpPreset;
-    b.classList.toggle('bg-[var(--primary)]', active);
-    b.classList.toggle('text-[var(--primary-foreground)]', active);
-    b.classList.toggle('border-[var(--primary)]', active);
-    b.classList.toggle('bg-[var(--background)]', !active);
-  });
-
-  // Normalize start <= end safely
-  const [aStart, aEnd] = state.cmpAStart <= state.cmpAEnd
-    ? [state.cmpAStart, state.cmpAEnd]
-    : [state.cmpAEnd, state.cmpAStart];
-  const [bStart, bEnd] = state.cmpBStart <= state.cmpBEnd
-    ? [state.cmpBStart, state.cmpBEnd]
-    : [state.cmpBEnd, state.cmpBStart];
-
-  const daysA = countInclusiveDays(aStart, aEnd);
-  const daysB = countInclusiveDays(bStart, bEnd);
-  const lblA = formatRangeShort(aStart, aEnd);
-  const lblB = formatRangeShort(bStart, bEnd);
-
-  const elADays = document.getElementById('cmp-a-days');
-  if (elADays) elADays.textContent = `${daysA} ${daysA === 1 ? 'dia' : 'dias'}`;
-  const elBDays = document.getElementById('cmp-b-days');
-  if (elBDays) elBDays.textContent = `${daysB} ${daysB === 1 ? 'dia' : 'dias'}`;
-
-  const rowsA = getFilteredRecords(aStart, aEnd);
-  const rowsB = getFilteredRecords(bStart, bEnd);
-  const stA = computeStats(rowsA);
-  const stB = computeStats(rowsB);
-
-  const sumEl = document.getElementById('cmp-period-summary');
-  if (sumEl) {
-    sumEl.innerHTML = `Comparando <strong>Período A (${lblA})</strong> contra <strong>Período B (${lblB})</strong>${hasAnyDimFilter() ? ' • com os filtros ativos aplicados' : ''}.`;
-  }
-
-  // 1. Hero Comparison KPI Cards
-  const cards = [];
-  const buildCard = (title, accent, valA, valB, extraA, extraB) => {
-    const diff = valA - valB;
-    const diffCls = diff > 0 ? 'text-emerald-700' : (diff < 0 ? 'text-red-600' : 'text-[var(--muted-foreground)]');
-    return `
-      <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between gap-2.5" style="border-top: 3px solid ${accent};">
-        <div class="flex items-center justify-between gap-2">
-          <h3 class="kpi-title">${title}</h3>
-          ${getDeltaBadge(valA, valB, 'B')}
-        </div>
-        <div>
-          <div class="text-[11px] font-medium" style="color:#0284c7;">Período A (${lblA})</div>
-          <div class="kpi-number font-bold tracking-tight tabular-nums">${fmtBRL(valA)}</div>
-          <div class="mt-1 flex flex-wrap items-center justify-between gap-1 tabular-nums">
-            <span class="font-semibold ${diffCls}">${formatDiffBRL(diff)}</span>
-            <span class="text-[var(--muted-foreground)]">${extraA}</span>
-          </div>
-        </div>
-        <div class="pt-2 border-t border-[var(--border)]/70 flex flex-wrap items-center justify-between gap-1 text-[var(--muted-foreground)] tabular-nums">
-          <span>Período B: <strong class="text-[var(--foreground)]">${fmtBRL(valB)}</strong></span>
-          <span>${extraB}</span>
-        </div>
-      </div>
-    `;
-  };
-
-  if (showBruto) {
-    cards.push(buildCard('Faturamento Bruto', '#7C3AED', stA.bruto, stB.bruto, `${stA.count} lanç.`, `${stB.count} lanç.`));
-  }
-  if (showLiq) {
-    cards.push(buildCard('Caixa', '#7C3AED', stA.liq, stB.liq, stA.hasRealLiq ? 'Pós-taxas' : 'Valor Pago', stB.hasRealLiq ? 'Pós-taxas' : 'Valor Pago'));
-  }
-  cards.push(buildCard('Novas Vendas', '#0ea5e9', stA.novasVal, stB.novasVal, `${stA.novasCnt} vendas`, `${stB.novasCnt} vendas`));
-  cards.push(buildCard(isBwb ? 'Linhas Brancas' : 'Repasse do Cartão', '#DFC45E', stA.prevVal, stB.prevVal, `${stA.prevCnt} itens`, `${stB.prevCnt} itens`));
-
-  const kpiGrid = document.getElementById('cmp-kpi-grid');
-  if (kpiGrid) {
-    const xlCols = cards.length >= 4 ? 'xl:grid-cols-4' : (cards.length === 3 ? 'xl:grid-cols-3' : 'xl:grid-cols-2');
-    kpiGrid.className = `grid grid-cols-1 sm:grid-cols-2 ${xlCols} gap-3.5`;
-    kpiGrid.innerHTML = cards.join('');
-  }
-
-  // 2. Side-by-Side Grouped Bar Chart (Período A vs Período B)
-  renderComparisonBarChart(stA, stB, lblA, lblB, showLiq, isBwb);
-
-  // 3. Complete Summary Indicator Table
-  const detailRows = [];
-  if (showBruto) {
-    detailRows.push({ label: 'Faturamento Bruto', a: stA.bruto, b: stB.bruto, isMoney: true, bold: true });
-    detailRows.push({ label: 'Valor Pago', a: stA.pago, b: stB.pago, isMoney: true });
-    detailRows.push({ label: 'A Receber', a: stA.ar, b: stB.ar, isMoney: true });
-  }
-  if (showLiq) {
-    detailRows.push({ label: 'Caixa (Valor Líquido)', a: stA.liq, b: stB.liq, isMoney: true, bold: true });
-  }
-  detailRows.push({ label: 'Novas Vendas', a: stA.novasVal, b: stB.novasVal, isMoney: true });
-  detailRows.push({ label: 'Ticket Médio (Novas Vendas)', a: stA.ticketNovas, b: stB.ticketNovas, isMoney: true });
-  detailRows.push({ label: isBwb ? 'Linhas Brancas' : 'Repasse do Cartão (Total)', a: stA.prevVal, b: stB.prevVal, isMoney: true });
-  if (!isBwb) {
-    detailRows.push({ label: '↳ Cartão (Amarelas)', a: stA.yellowVal, b: stB.yellowVal, isMoney: true });
-    detailRows.push({ label: '↳ Boleto / Outros (Brancas)', a: stA.whiteVal, b: stB.whiteVal, isMoney: true });
-  }
-  detailRows.push({ label: 'Planos (Convênios)', a: stA.planosVal, b: stB.planosVal, isMoney: true });
-  detailRows.push({ label: 'Qtd. de Lançamentos', a: stA.count, b: stB.count, isMoney: false });
-
-  const detailEl = document.getElementById('cmp-detail-table');
-  if (detailEl) {
-    detailEl.innerHTML = `
-      <table class="w-full text-left border-collapse">
-        <thead>
-          <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
-            <th class="py-2 pr-2 font-medium">Indicador</th>
-            <th class="py-2 px-2 font-medium text-right" style="color:#0284c7;">Período A</th>
-            <th class="py-2 px-2 font-medium text-right" style="color:#6D28D9;">Período B</th>
-            <th class="py-2 px-2 font-medium text-right">Diferença</th>
-            <th class="py-2 pl-2 font-medium text-right">Variação</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-[var(--border)]/60 tabular-nums">
-          ${detailRows.map(r => {
-            const diff = r.a - r.b;
-            const diffTxt = r.isMoney ? formatDiffBRL(diff) : ((diff > 0 ? '+' : '') + diff.toLocaleString('pt-BR'));
-            const diffCls = diff > 0 ? 'text-emerald-700' : (diff < 0 ? 'text-red-600' : 'text-[var(--muted-foreground)]');
-            return `
-              <tr class="hover:bg-[var(--background)]/60">
-                <td class="py-2 pr-2 ${r.bold ? 'font-semibold' : ''}">${r.label}</td>
-                <td class="py-2 px-2 text-right ${r.bold ? 'font-semibold' : ''}">${r.isMoney ? fmtBRL(r.a) : r.a.toLocaleString('pt-BR')}</td>
-                <td class="py-2 px-2 text-right text-[var(--muted-foreground)]">${r.isMoney ? fmtBRL(r.b) : r.b.toLocaleString('pt-BR')}</td>
-                <td class="py-2 px-2 text-right font-medium ${diffCls}">${diffTxt}</td>
-                <td class="py-2 pl-2 text-right">${getDeltaBadge(r.a, r.b, '')}</td>
-              </tr>
-            `;
-          }).join('')}
-        </tbody>
-      </table>
-    `;
-  }
-
-  // 4. Per-Dentist & Per-Origin comparison tables
-  const hideDent = !SESSION.isAdmin && profile.scope?.mode === 'dentist' && (profile.scope.dentists || []).length <= 1;
-  const dentCard = document.getElementById('cmp-card-dentist');
-  if (dentCard) dentCard.classList.toggle('hidden', hideDent);
-  if (!hideDent) renderComparisonDimTable('cmp-dentist-table', rowsA, rowsB, 'dentist', showLiq);
-  renderComparisonDimTable('cmp-origin-table', rowsA, rowsB, 'origin', showLiq);
-}
-
-function renderComparisonBarChart(stA, stB, lblA, lblB, showLiq, isBwb) {
-  const container = document.getElementById('cmp-bar-chart');
-  if (!container) return;
-  const cats = [
-    { label: 'Bruto', a: stA.bruto, b: stB.bruto },
-    ...(showLiq ? [{ label: 'Caixa', a: stA.liq, b: stB.liq }] : []),
-    { label: 'Novas Vendas', a: stA.novasVal, b: stB.novasVal },
-    { label: isBwb ? 'Brancas' : 'Repasse', a: stA.prevVal, b: stB.prevVal },
-    { label: 'Planos', a: stA.planosVal, b: stB.planosVal }
-  ];
-  const maxV = Math.max(...cats.flatMap(c => [c.a, c.b]), 1);
-  const W = 480, H = 235, padL = 56, padR = 12, padT = 18, padB = 34;
-  const plotW = W - padL - padR, plotH = H - padT - padB;
-  const groupW = plotW / cats.length;
-  const barW = Math.min(26, (groupW * 0.68) / 2);
-
-  let grid = '';
-  for (let i = 0; i <= 4; i++) {
-    const y = padT + plotH - (i / 4) * plotH;
-    grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--border)" stroke-dasharray="${i===0?'':'3,3'}" />
-             <text x="${padL - 7}" y="${y + 4}" text-anchor="end" font-size="10.5" fill="var(--muted-foreground)">${fmtBRLShort((maxV/4)*i)}</text>`;
-  }
-
-  let bars = '';
-  cats.forEach((c, ci) => {
-    const gx = padL + ci * groupW + groupW / 2;
-    const hA = (c.a / maxV) * plotH;
-    const hB = (c.b / maxV) * plotH;
-    const tip = `<div class='font-semibold mb-1'>${escHtml(c.label)}</div>
-      <div class='flex justify-between gap-4'><span style='color:#0284c7'>● Período A (${lblA}):</span><strong class='tabular-nums'>${fmtBRL(c.a)}</strong></div>
-      <div class='flex justify-between gap-4'><span style='color:#7C3AED'>● Período B (${lblB}):</span><strong class='tabular-nums'>${fmtBRL(c.b)}</strong></div>
-      <div class='border-t border-[var(--border)] mt-1 pt-1 flex justify-between gap-4'><span>Diferença:</span><strong class='tabular-nums'>${formatDiffBRL(c.a - c.b)}</strong></div>`;
-    bars += `
-      <g class="cursor-pointer" onmousemove="showTooltip(event, \`${tip}\`)" onmouseleave="hideTooltip()">
-        <rect x="${gx - groupW/2}" y="${padT}" width="${groupW}" height="${plotH}" fill="transparent" />
-        <rect x="${gx - barW - 2}" y="${padT + plotH - hA}" width="${barW}" height="${Math.max(hA, c.a > 0 ? 2 : 0)}" fill="#0ea5e9" rx="3" />
-        <rect x="${gx + 2}" y="${padT + plotH - hB}" width="${barW}" height="${Math.max(hB, c.b > 0 ? 2 : 0)}" fill="#7C3AED" rx="3" />
-      </g>
-      <text x="${gx}" y="${H - 12}" text-anchor="middle" font-size="11" fill="var(--muted-foreground)">${c.label}</text>
-    `;
-  });
-
-  container.innerHTML = `
-    <svg viewBox="0 0 ${W} ${H}" class="w-full h-auto select-none">${grid}${bars}</svg>
-    <div class="flex flex-wrap items-center gap-4 text-[var(--muted-foreground)] pt-1.5">
-      <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm inline-block" style="background:#0ea5e9;"></span>Período A (${lblA})</span>
-      <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm inline-block" style="background:#7C3AED;"></span>Período B (${lblB})</span>
-    </div>
-  `;
-}
-
-function renderComparisonDimTable(containerId, rowsA, rowsB, field, showLiq) {
-  const el = document.getElementById(containerId);
-  if (!el) return;
-  const valFn = r => (state.metricMode === 'liquido' && showLiq) ? r.liq : r.bruto;
-  const keys = new Set();
-  const mapA = new Map(), mapB = new Map();
-  for (const r of rowsA) {
-    if (field === 'dentist' && isPlanosRecord(r)) continue;
-    const k = r[field] || 'Não informado';
-    keys.add(k);
-    mapA.set(k, (mapA.get(k) || 0) + valFn(r));
-  }
-  for (const r of rowsB) {
-    if (field === 'dentist' && isPlanosRecord(r)) continue;
-    const k = r[field] || 'Não informado';
-    keys.add(k);
-    mapB.set(k, (mapB.get(k) || 0) + valFn(r));
-  }
-  const items = Array.from(keys)
-    .map(k => ({ name: k, a: mapA.get(k) || 0, b: mapB.get(k) || 0 }))
-    .sort((x, y) => Math.max(y.a, y.b) - Math.max(x.a, x.b))
-    .slice(0, 12);
-
-  if (items.length === 0) {
-    el.innerHTML = `<div class="py-6 text-center text-[var(--muted-foreground)]">Nenhum lançamento nos períodos selecionados.</div>`;
-    return;
-  }
-
-  el.innerHTML = `
-    <table class="w-full text-left border-collapse">
-      <thead>
-        <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
-          <th class="py-2 pr-2 font-medium">${field === 'dentist' ? 'Dentista' : 'Origem'}</th>
-          <th class="py-2 px-2 font-medium text-right" style="color:#0284c7;">Período A</th>
-          <th class="py-2 px-2 font-medium text-right" style="color:#6D28D9;">Período B</th>
-          <th class="py-2 pl-2 font-medium text-right">Variação</th>
-        </tr>
-      </thead>
-      <tbody class="divide-y divide-[var(--border)]/60 tabular-nums">
-        ${items.map(it => `
-          <tr class="hover:bg-[var(--background)]/60">
-            <td class="py-2 pr-2 font-medium truncate max-w-[160px]" title="${escHtml(it.name)}">${escHtml(it.name)}</td>
-            <td class="py-2 px-2 text-right font-semibold">${fmtBRL(it.a)}</td>
-            <td class="py-2 px-2 text-right text-[var(--muted-foreground)]">${fmtBRL(it.b)}</td>
-            <td class="py-2 pl-2 text-right">${getDeltaBadge(it.a, it.b, '')}</td>
-          </tr>
-        `).join('')}
-      </tbody>
-    </table>
-  `;
 }
 
 function renderCompare() {
@@ -4614,7 +4109,6 @@ async function handleFileSelect(file) {
 
     stEl.innerHTML = `<div class="font-medium">Salvando cópia criptografada neste navegador...</div>`;
     await markUnpublishedChanges();
-    state.cmpAStart = '';
     applyDatePreset('today');
 
     const blueCnt = ALL_RECORDS.filter(r => r.color === 'B').length;
@@ -4922,7 +4416,6 @@ function setEditorPermissionCheckboxes(perms) {
   const s = perms?.sections || {};
   const m = perms?.metrics || {};
   document.getElementById('perm-tab-overview').checked = Boolean(t.overview);
-  document.getElementById('perm-tab-comparison').checked = Boolean(t.comparison ?? t.compare);
   document.getElementById('perm-tab-commissions').checked = Boolean(t.commissions);
   document.getElementById('perm-tab-compare').checked = Boolean(t.compare);
   document.getElementById('perm-tab-records').checked = Boolean(t.records);
@@ -5083,7 +4576,6 @@ function saveUserFromEditor() {
   const permissions = {
     tabs: {
       overview: document.getElementById('perm-tab-overview').checked,
-      comparison: document.getElementById('perm-tab-comparison').checked,
       commissions: document.getElementById('perm-tab-commissions').checked,
       compare: document.getElementById('perm-tab-compare').checked,
       records: document.getElementById('perm-tab-records').checked,
@@ -5447,7 +4939,6 @@ function buildStandaloneHtmlString(authVaultStr) {
   const wipeIds = [
     'overview-period-info', 'kpi-grid', 'composition-bar', 'composition-legend', 'composition-total',
     'evo-chart-container', 'breakdown-dentist', 'breakdown-payment', 'breakdown-origin',
-    'cmp-kpi-grid', 'cmp-bar-chart', 'cmp-detail-table', 'cmp-dentist-table', 'cmp-origin-table', 'cmp-period-summary',
     'commissions-content', 'compare-cards', 'compare-category-chart', 'compare-monthly-chart',
     'compare-table-dentist', 'compare-table-origin', 'compare-window-desc',
     'table-summary-bar', 'records-tbody', 'records-pagination',
@@ -6246,7 +5737,6 @@ async function copyWhatsAppSummary() {
 // ============================================================
 function renderActiveTab() {
   if (state.tab === 'overview') renderOverview();
-  else if (state.tab === 'comparison') renderComparison();
   else if (state.tab === 'commissions') renderCommissions();
   else if (state.tab === 'compare') renderCompare();
   else if (state.tab === 'records') renderRecords();
@@ -6369,7 +5859,7 @@ function applyUrlFilters(params) {
   if (params.get('tipo')) state.typeFilter = params.get('tipo');
   if (params.get('metrica') === 'liquido') state.metricMode = 'liquido';
   const aba = params.get('aba');
-  if (aba && ['overview','comparison','commissions','compare','records','schedule'].includes(aba)) state.tab = aba;
+  if (aba && ['overview','commissions','compare','records','schedule'].includes(aba)) state.tab = aba;
   return appliedDates;
 }
 
