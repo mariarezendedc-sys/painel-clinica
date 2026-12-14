@@ -458,23 +458,13 @@
       <!-- 4 Hero KPI Cards -->
       <div id="kpi-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5"></div>
 
-      <!-- Visual Composition Strip: Novas Vendas vs Repasse do Cartão vs Planos (with local Hoje/Mês dropdown) -->
+      <!-- Visual Composition Strip (Always Current Month) -->
       <div id="card-composition" class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2>Composição do Faturamento — Novas Vendas vs. Repasse do Cartão</h2>
+            <h2>Composição do Faturamento</h2>
           </div>
-          <div class="flex flex-wrap items-center gap-2.5">
-            <div class="inline-flex items-center gap-1.5">
-              <label for="composition-period-select" class="text-[var(--muted-foreground)]">Exibir:</label>
-              <select id="composition-period-select" onchange="onCompositionPeriodChange(this.value)"
-                class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1 font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] cursor-pointer">
-                <option value="today" selected>Hoje</option>
-                <option value="month">Mês</option>
-              </select>
-            </div>
-            <div id="composition-total" class="font-medium text-[var(--muted-foreground)] tabular-nums"></div>
-          </div>
+          <div id="composition-total" class="font-medium text-[var(--muted-foreground)] tabular-nums"></div>
         </div>
         <div id="composition-bar" class="h-3.5 w-full rounded-full overflow-hidden flex bg-[var(--background)] border border-[var(--border)]"></div>
         <div id="composition-legend" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
@@ -2318,8 +2308,6 @@ function renderChrome() {
   // Sync period dropdown
   const pSel = document.getElementById('period-preset-select');
   if (pSel) pSel.value = state.preset || 'today';
-  const compSel = document.getElementById('composition-period-select');
-  if (compSel) compSel.value = state.compositionPeriod || 'today';
 
   // Type filter buttons
   document.querySelectorAll('.type-btn').forEach(b => {
@@ -2404,15 +2392,8 @@ function renderCompositionCard() {
   cardComp.classList.toggle('hidden', sec.composition === false);
   if (sec.composition === false) return;
 
-  const compSel = document.getElementById('composition-period-select');
-  if (compSel) compSel.value = state.compositionPeriod || 'today';
-
   const mb = getCurrentMonthBounds();
-  const todayIso = getLocalTodayISO();
-  const isMonth = state.compositionPeriod === 'month';
-  const compRows = isMonth
-    ? getFilteredRecords(mb.start, mb.end)
-    : getFilteredRecords(todayIso, todayIso);
+  const compRows = getFilteredRecords(mb.start, mb.end);
   const st = computeStats(compRows);
 
   const totalComp = st.novasVal + st.yellowVal + st.whiteVal + st.planosVal || 1;
@@ -2421,8 +2402,7 @@ function renderCompositionCard() {
   const pW = (st.whiteVal / totalComp) * 100;
   const pP = (st.planosVal / totalComp) * 100;
 
-  const periodTag = isMonth ? mb.label : `Hoje (${fmtDateBR(todayIso)})`;
-  document.getElementById('composition-total').textContent = `${periodTag} • Total: ${fmtBRL(st.bruto)}`;
+  document.getElementById('composition-total').textContent = `${mb.label} • Total: ${fmtBRL(st.bruto)}`;
   document.getElementById('composition-bar').innerHTML = `
     ${pB > 0 ? `<div onclick="setTypeFilter(state.typeFilter==='blue'?'all':'blue')" style="width:${pB}%; background:#0ea5e9" class="h-full cursor-pointer hover:opacity-85 transition" title="Novas Vendas: ${fmtBRL(st.novasVal)}"></div>` : ''}
     ${pY > 0 ? `<div onclick="setTypeFilter(state.typeFilter==='prev'?'all':'prev')" style="width:${pY}%; background:#F9E79F" class="h-full cursor-pointer hover:opacity-85 transition" title="Repasse do Cartão: ${fmtBRL(st.yellowVal)}"></div>` : ''}
@@ -2438,7 +2418,7 @@ function renderCompositionCard() {
           <div class="text-[var(--muted-foreground)]">${st.novasCnt} vendas • ${fmtPct(pB)}</div>
         </div>
       </div>
-      <span class="font-semibold tabular-nums ml-2">${fmtBRLShort(st.novasVal)}</span>
+      <span class="font-semibold tabular-nums whitespace-nowrap shrink-0 ml-2">${fmtBRL(st.novasVal)}</span>
     </button>`
   ];
   if (!isBwb || st.yellowCnt > 0) {
@@ -2450,7 +2430,7 @@ function renderCompositionCard() {
           <div class="text-[var(--muted-foreground)]">${st.yellowCnt} itens • ${fmtPct(pY)}</div>
         </div>
       </div>
-      <span class="font-semibold tabular-nums ml-2">${fmtBRLShort(st.yellowVal)}</span>
+      <span class="font-semibold tabular-nums whitespace-nowrap shrink-0 ml-2">${fmtBRL(st.yellowVal)}</span>
     </button>`);
   }
   legendItems.push(`<button onclick="setTypeFilter(state.typeFilter==='prev'?'all':'prev')" class="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--background)]/70 px-3 py-2 text-left hover:border-slate-400 transition cursor-pointer">
@@ -2461,7 +2441,7 @@ function renderCompositionCard() {
         <div class="text-[var(--muted-foreground)]">${st.whiteCnt} itens • ${fmtPct(pW)}</div>
       </div>
     </div>
-    <span class="font-semibold tabular-nums ml-2">${fmtBRLShort(st.whiteVal)}</span>
+    <span class="font-semibold tabular-nums whitespace-nowrap shrink-0 ml-2">${fmtBRL(st.whiteVal)}</span>
   </button>`);
   if (!isBwb || st.planosCnt > 0) {
     legendItems.push(`<button onclick="setTypeFilter(state.typeFilter==='planos'?'all':'planos')" class="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--background)]/70 px-3 py-2 text-left hover:border-[var(--purple)] transition cursor-pointer">
@@ -2472,7 +2452,7 @@ function renderCompositionCard() {
           <div class="text-[var(--muted-foreground)]">${st.planosCnt} repasses • ${fmtPct(pP)}</div>
         </div>
       </div>
-      <span class="font-semibold tabular-nums ml-2">${fmtBRLShort(st.planosVal)}</span>
+      <span class="font-semibold tabular-nums whitespace-nowrap shrink-0 ml-2">${fmtBRL(st.planosVal)}</span>
     </button>`);
   }
   const legEl = document.getElementById('composition-legend');
