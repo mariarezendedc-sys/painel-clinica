@@ -1087,10 +1087,15 @@
         <span class="text-[var(--muted-foreground)]">
           Após configurar a equipe, baixe o <code class="px-1 py-0.5 rounded bg-[var(--card)] border border-[var(--border)]">index.html</code> e suba no GitHub Pages.
         </span>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="users-publish-status" class="hidden text-xs font-medium text-[var(--muted-foreground)]"></span>
           <button type="button" onclick="closeModal('modal-users')" class="rounded-lg border border-[var(--border)] px-3.5 py-1.5 font-medium hover:bg-[var(--card)] cursor-pointer">Fechar</button>
-          <button type="button" onclick="closeModal('modal-users'); openShareModal();" class="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] px-3.5 py-1.5 font-semibold hover:opacity-90 cursor-pointer">
-            <span>Publicar / Baixar index.html</span>
+          <button type="button" onclick="closeModal('modal-users'); openShareModal();" class="rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 font-medium hover:border-[var(--primary)] cursor-pointer">
+            Opções / Baixar
+          </button>
+          <button id="btn-users-publish" type="button" onclick="quickPublishFromUsersModal()" class="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] px-3.5 py-1.5 font-semibold hover:opacity-90 cursor-pointer shadow-xs">
+            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z"></path></svg>
+            <span id="btn-users-publish-label">Publicar agora no GitHub</span>
           </button>
         </div>
       </div>
@@ -1116,22 +1121,22 @@
           <div class="space-y-0.5">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="text-xs font-semibold">1. Publicação Automática no GitHub (1 Clique)</span>
-              <span id="gh-status-pill" class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium bg-emerald-100 text-emerald-800">✓ Conectado (mariarezendedc-sys/painel-clinica)</span>
+              <span id="gh-status-pill" class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium bg-amber-100 text-amber-800">Não configurado</span>
             </div>
-            <p id="gh-publish-summary" class="text-xs text-[var(--muted-foreground)]">Publica <strong>Admin</strong> (@admin) + <strong>0 login(s)</strong> (AES-256) direto em <code>mariarezendedc-sys/painel-clinica</code> (branch <code>main</code>).</p>
+            <p id="gh-publish-summary" class="text-xs text-[var(--muted-foreground)]">Envia o <code class="px-1 py-0.5 rounded bg-[var(--card)]">index.html</code> criptografado (AES-256) direto para o seu GitHub Pages, sem precisar baixar nada.</p>
           </div>
-          <button id="btn-gh-toggle-cfg" type="button" onclick="toggleGitHubConfigPanel()" class="shrink-0 rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1 text-[11px] font-medium hover:border-[var(--primary)] transition cursor-pointer">Alterar conexão</button>
+          <button id="btn-gh-toggle-cfg" type="button" onclick="toggleGitHubConfigPanel()" class="shrink-0 rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1 text-[11px] font-medium hover:border-[var(--primary)] transition cursor-pointer">Configurar</button>
         </div>
 
         <!-- Ações quando já conectado -->
         <div id="gh-connected-actions" class="space-y-2.5 hidden">
-          <button id="btn-gh-publish" type="button" onclick="publishFromShareModal()" class="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] px-4 py-2.5 text-xs font-semibold hover:opacity-90 transition cursor-pointer shadow-xs" disabled="">
+          <button id="btn-gh-publish" type="button" onclick="publishFromShareModal()" class="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] px-4 py-2.5 text-xs font-semibold hover:opacity-90 transition cursor-pointer shadow-xs">
             <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z"></path></svg>
-            <span id="btn-gh-publish-label">Gerando index.html seguro (sem dados abertos)...</span>
+            <span id="btn-gh-publish-label">Publicar agora no GitHub</span>
           </button>
           <label class="flex items-center gap-2 text-xs cursor-pointer select-none">
             <input id="gh-auto-publish" type="checkbox" checked="" onchange="onToggleAutoPublish(this.checked)" class="accent-[var(--primary)]">
-            <span><strong>Publicar automaticamente</strong> toda vez que eu subir uma planilha (<code class="px-1 rounded bg-[var(--card)]">.xlsx</code>)</span>
+            <span><strong>Publicar automaticamente</strong> ao subir planilha (<code class="px-1 rounded bg-[var(--card)]">.xlsx</code>) ou salvar logins/comissões</span>
           </label>
         </div>
 
@@ -3025,10 +3030,17 @@ function renderCommissions() {
         <div>
           <strong class="text-[var(--foreground)]">Comissões da Equipe</strong> • Período: ${fmtDateBR(state.dateStart)} a ${fmtDateBR(state.dateEnd)}
         </div>
-        <button type="button" onclick="openUsersModal()"
-          class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs font-medium text-[var(--foreground)] hover:border-[var(--primary)] cursor-pointer">
-          Gerenciar Logins &amp; Percentuais
-        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="openUsersModal()"
+            class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs font-medium text-[var(--foreground)] hover:border-[var(--primary)] cursor-pointer">
+            Gerenciar Logins &amp; Percentuais
+          </button>
+          <button id="btn-comm-publish" type="button" onclick="quickPublishFromCommissions()"
+            class="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] px-3 py-1.5 text-xs font-semibold hover:opacity-90 cursor-pointer shadow-xs">
+            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z"></path></svg>
+            <span id="btn-comm-publish-label">${isGitHubConfigured() ? 'Publicar no GitHub' : 'Conectar e Publicar no GitHub'}</span>
+          </button>
+        </div>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
@@ -4305,6 +4317,9 @@ function openUsersModal(editUserId = null) {
   document.getElementById('admin-edit-username').value = ADMIN_USERNAME || 'admin';
   document.getElementById('admin-edit-password').value = '';
   document.getElementById('admin-edit-feedback').classList.add('hidden');
+  const uPubSt = document.getElementById('users-publish-status');
+  if (uPubSt) uPubSt.classList.add('hidden');
+  if (typeof updateGitHubUI === 'function') updateGitHubUI();
   if (editUserId) {
     openUserEditor(editUserId);
   } else {
@@ -4594,7 +4609,7 @@ function cancelUserEditor() {
   renderUsersList();
 }
 
-function saveUserFromEditor() {
+async function saveUserFromEditor() {
   const errEl = document.getElementById('ue-error');
   const showErr = (msg) => { errEl.textContent = msg; errEl.classList.remove('hidden'); };
   errEl.classList.add('hidden');
@@ -4649,19 +4664,26 @@ function saveUserFromEditor() {
   if (idx >= 0) USERS_CONFIG[idx] = userObj;
   else USERS_CONFIG.push(userObj);
 
-  markUnpublishedChanges();
+  await markUnpublishedChanges();
   cancelUserEditor();
   if (state.tab === 'commissions') renderCommissions();
+
+  if (isGitHubConfigured() && GH_CONFIG.autoPublish && !GH_PUBLISHING) {
+    quickPublishFromUsersModal(`Atualiza login/comissão (${name}) via painel`);
+  }
 }
 
-function deleteUserAccount(userId) {
+async function deleteUserAccount(userId) {
   const u = USERS_CONFIG.find(x => x.id === userId);
   if (!u) return;
   if (!confirm(`Excluir o login de "${u.name}" (@${u.username})?`)) return;
   USERS_CONFIG = USERS_CONFIG.filter(x => x.id !== userId);
-  markUnpublishedChanges();
+  await markUnpublishedChanges();
   renderUsersList();
   if (state.tab === 'commissions') renderCommissions();
+  if (isGitHubConfigured() && GH_CONFIG.autoPublish && !GH_PUBLISHING) {
+    quickPublishFromUsersModal(`Remove login (${u.name}) via painel`);
+  }
 }
 
 async function saveAdminCredentials() {
@@ -4969,7 +4991,7 @@ function buildStandaloneHtmlString(authVaultStr) {
     'modal-share', 'modal-upload', 'modal-users', 'impersonation-banner', 'unpublished-banner',
     'chart-tooltip', 'active-chips', 'upload-status', 'lock-error', 'ue-error',
     'share-link-feedback', 'header-user-badge', 'gh-publish-feedback', 'gh-config-feedback',
-    'banner-publish-status', 'toast-notification', 'gh-connected-actions', 'upload-gh-connected'
+    'banner-publish-status', 'users-publish-status', 'toast-notification', 'gh-connected-actions', 'upload-gh-connected'
   ];
   hideIds.forEach(id => {
     const el = clone.querySelector('#' + id);
@@ -4988,15 +5010,27 @@ function buildStandaloneHtmlString(authVaultStr) {
     'users-list-container', 'ue-dentists-list', 'ue-closedby-list', 'ue-live-preview',
     'ms-dentist', 'ms-payment', 'ms-origin', 'ms-closedBy', 'active-chips', 'upload-status',
     'impersonation-text', 'header-user-badge', 'gh-publish-feedback', 'gh-config-feedback',
-    'banner-publish-status', 'toast-notification', 'upload-gh-repo-label'
+    'banner-publish-status', 'users-publish-status', 'toast-notification', 'upload-gh-repo-label'
   ];
   wipeIds.forEach(id => {
     const el = clone.querySelector('#' + id);
     if (el) el.innerHTML = '';
   });
 
-  const sub = clone.querySelector('#header-subtitle');
-  if (sub) sub.textContent = 'Aguardando login...';
+  // Garante que nenhum botão fique salvo como disabled ou com texto de "Publicando..." no HTML publicado
+  clone.querySelectorAll('button').forEach(btn => btn.removeAttribute('disabled'));
+  const resetText = (id, txt) => {
+    const el = clone.querySelector('#' + id);
+    if (el) el.textContent = txt;
+  };
+  resetText('header-subtitle', 'Aguardando login...');
+  resetText('btn-gh-publish-label', 'Publicar agora no GitHub');
+  resetText('btn-banner-publish', 'Publicar agora no GitHub');
+  resetText('btn-users-publish-label', 'Publicar agora no GitHub');
+  resetText('btn-gh-save', 'Conectar e Salvar');
+  resetText('btn-export-label', 'Baixar index.html (Criptografado)');
+  resetText('gh-status-pill', 'Não configurado');
+
   const wa = clone.querySelector('#wa-summary-text');
   if (wa) { wa.textContent = ''; wa.value = ''; }
   clone.querySelectorAll('input').forEach(inp => {
@@ -5409,10 +5443,28 @@ function updateGitHubUI() {
   if (upDisc) upDisc.classList.toggle('hidden', connected);
   if (upRepo) upRepo.textContent = connected ? `(${GH_CONFIG.repo})` : '';
 
-  // Unpublished banner button label
-  const bannerBtn = document.getElementById('btn-banner-publish');
-  if (bannerBtn && !GH_PUBLISHING) {
-    bannerBtn.textContent = connected ? 'Publicar agora no GitHub' : 'Conectar e Publicar no GitHub';
+  // Sincroniza estado e rótulo de todos os botões de publicação quando não está publicando
+  if (!GH_PUBLISHING) {
+    const shareBtn = document.getElementById('btn-gh-publish');
+    const shareLbl = document.getElementById('btn-gh-publish-label');
+    if (shareBtn) shareBtn.disabled = false;
+    if (shareLbl) shareLbl.textContent = 'Publicar agora no GitHub';
+
+    const bannerBtn = document.getElementById('btn-banner-publish');
+    if (bannerBtn) {
+      bannerBtn.disabled = false;
+      bannerBtn.textContent = connected ? 'Publicar agora no GitHub' : 'Conectar e Publicar no GitHub';
+    }
+
+    const usersBtn = document.getElementById('btn-users-publish');
+    const usersLbl = document.getElementById('btn-users-publish-label');
+    if (usersBtn) usersBtn.disabled = false;
+    if (usersLbl) usersLbl.textContent = connected ? 'Publicar agora no GitHub' : 'Conectar e Publicar no GitHub';
+
+    const commBtn = document.getElementById('btn-comm-publish');
+    const commLbl = document.getElementById('btn-comm-publish-label');
+    if (commBtn) commBtn.disabled = false;
+    if (commLbl) commLbl.textContent = connected ? 'Publicar no GitHub' : 'Conectar e Publicar no GitHub';
   }
 }
 
@@ -5716,6 +5768,70 @@ async function quickPublishFromUpload() {
         </div>
       `;
     }
+  }
+}
+
+async function quickPublishFromUsersModal(commitMsg) {
+  if (!isGitHubConfigured()) {
+    closeModal('modal-users');
+    openShareModal(true);
+    return;
+  }
+  const btn = document.getElementById('btn-users-publish');
+  const lbl = document.getElementById('btn-users-publish-label');
+  const st = document.getElementById('users-publish-status');
+  if (btn) btn.disabled = true;
+  if (lbl) lbl.textContent = 'Publicando...';
+  if (st) {
+    st.className = 'text-xs font-medium text-[var(--primary)]';
+    st.textContent = 'Publicando no GitHub...';
+    st.classList.remove('hidden');
+  }
+  try {
+    await publishToGitHub(
+      msg => {
+        if (lbl) lbl.textContent = 'Publicando...';
+        if (st) st.textContent = msg;
+      },
+      commitMsg || `Atualiza logins e comissões (${new Date().toLocaleDateString('pt-BR')})`
+    );
+    if (st) {
+      st.className = 'text-xs font-semibold text-emerald-700';
+      st.textContent = '✓ Publicado no GitHub! Em ~1 min já estará no ar.';
+    }
+    showToast('✓ Logins e comissões publicados no GitHub com sucesso! Em ~1 minuto já estará atualizado para a equipe.');
+  } catch (err) {
+    if (st) {
+      st.className = 'text-xs font-medium text-red-600';
+      st.textContent = 'Erro: ' + err.message;
+    }
+    showToast('Erro ao publicar no GitHub: ' + escHtml(err.message), true, 7000);
+  } finally {
+    if (btn) btn.disabled = false;
+    updateGitHubUI();
+  }
+}
+
+async function quickPublishFromCommissions() {
+  if (!isGitHubConfigured()) {
+    openShareModal(true);
+    return;
+  }
+  const btn = document.getElementById('btn-comm-publish');
+  const lbl = document.getElementById('btn-comm-publish-label');
+  if (btn) btn.disabled = true;
+  if (lbl) lbl.textContent = 'Publicando...';
+  try {
+    await publishToGitHub(
+      msg => { if (lbl) lbl.textContent = msg; },
+      `Atualiza comissões e logins (${new Date().toLocaleDateString('pt-BR')})`
+    );
+    showToast('✓ Comissões e logins publicados no GitHub com sucesso! Em ~1 minuto já estará atualizado para a equipe.');
+  } catch (err) {
+    showToast('Erro ao publicar no GitHub: ' + escHtml(err.message), true, 7000);
+  } finally {
+    if (btn) btn.disabled = false;
+    updateGitHubUI();
   }
 }
 
