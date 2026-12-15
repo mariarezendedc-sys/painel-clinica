@@ -196,19 +196,10 @@
     ::-webkit-scrollbar-thumb:hover { background: rgba(124, 58, 237, 0.48); }
     /* DRE Tab Styles — matches Times New Roman titles, Calibri body & clinical palette */
     .dre-annual-sticky {
-      background: rgba(255, 255, 255, 0.96);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
+      background: var(--card);
       border: 1px solid var(--border);
       border-radius: 0.75rem;
-      box-shadow: 0 4px 16px rgba(31, 36, 48, 0.06);
-    }
-    @media (min-width: 1024px) {
-      .dre-annual-sticky {
-        position: sticky;
-        top: 108px;
-        z-index: 20;
-      }
+      box-shadow: 0 2px 10px rgba(31, 36, 48, 0.04);
     }
     .dre-annual-grid {
       display: grid;
