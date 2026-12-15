@@ -366,17 +366,28 @@
       z-index: 15;
       background: var(--background);
     }
-    .dre-matrix-row-rec td { background: rgba(14, 165, 233, 0.09); font-weight: 700; }
-    .dre-matrix-row-rec td.dre-sticky-col { background: #EBF7FD; }
+    .badge-ded {
+      background-color: rgba(220, 38, 38, 0.10);
+      color: #B91C1C;
+      border: 1px solid rgba(220, 38, 38, 0.32);
+    }
+    .dre-matrix-row-rec td { background: rgba(14, 165, 233, 0.08); font-weight: 700; }
+    .dre-matrix-row-rec td.dre-sticky-col { background: #ECF8FE; }
+    .dre-matrix-row-ded td { background: rgba(220, 38, 38, 0.07); font-weight: 700; }
+    .dre-matrix-row-ded td.dre-sticky-col { background: #FDF0F0; }
+    .dre-matrix-row-net td { background: rgba(14, 165, 233, 0.15); font-weight: 700; }
+    .dre-matrix-row-net td.dre-sticky-col { background: #DCF2FC; }
     .dre-matrix-row-var td { background: rgba(249, 231, 159, 0.30); font-weight: 700; }
     .dre-matrix-row-var td.dre-sticky-col { background: #FCF6DC; }
-    .dre-matrix-row-mc td { background: rgba(16, 185, 129, 0.09); font-weight: 700; }
+    .dre-matrix-row-mc td { background: rgba(16, 185, 129, 0.10); font-weight: 700; }
     .dre-matrix-row-mc td.dre-sticky-col { background: #EAF9F2; }
     .dre-matrix-row-od td { background: rgba(124, 58, 237, 0.09); font-weight: 700; }
     .dre-matrix-row-od td.dre-sticky-col { background: #F3EEFD; }
-    .dre-matrix-row-profit td { background: rgba(31, 36, 48, 0.05); font-weight: 700; border-top: 2px solid #cbd5e1; }
-    .dre-matrix-row-profit td.dre-sticky-col { background: #EEF0F4; }
-    .dre-matrix-row-margin td { background: var(--card); font-weight: 700; border-bottom: 2px solid #cbd5e1; }
+    .dre-matrix-row-profit td { background: rgba(31, 36, 48, 0.06); font-weight: 700; border-top: 2px solid #cbd5e1; }
+    .dre-matrix-row-profit td.dre-sticky-col { background: #ECEEF3; }
+    .dre-matrix-row-margin td { background: var(--card); font-weight: 700; }
+    .dre-matrix-row-be td { background: rgba(100, 116, 139, 0.06); font-weight: 600; color: var(--muted-foreground); border-bottom: 2px solid #cbd5e1; }
+    .dre-matrix-row-be td.dre-sticky-col { background: #F4F5F8; }
     .dre-matrix-row-sub td { color: var(--muted-foreground); background: var(--card); }
     .dre-matrix-row-sub:hover td { background: rgba(124, 58, 237, 0.04); }
     .dre-matrix-row-sub:hover td.dre-sticky-col { background: #F9F7FE; }
@@ -838,20 +849,21 @@
     </div>
 
     <!-- ==================== TAB: DRE (DEMONSTRATIVO DE RESULTADO) ==================== -->
-    <div id="view-dre" class="tab-view space-y-5">
+    <div id="view-dre" class="tab-view hidden space-y-5">
       <!-- DRE Top Toolbar -->
       <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2>DRE — Demonstrativo de Resultado do Exercício</h2>
-          <p id="dre-meta-info" class="text-[var(--muted-foreground)]">Período: Jan/24 a Nov/26 • Receitas já líquidas de taxas de maquininha • Atualizado em 15/12/2026</p>
+          <h2>DRE — Demonstração do Resultado do Exercício</h2>
+          <p id="dre-meta-info" class="text-[var(--muted-foreground)]">Estrutura contábil: Receita Bruta, Deduções, Receita Líquida, Custos Variáveis, Custo Open Doors e Lucro Líquido</p>
         </div>
         <div class="admin-only flex flex-wrap items-center gap-2 no-print">
-          <input id="dre-xlsx-input" type="file" accept=".xlsx" class="hidden" onchange="handleDreFileSelect(this.files[0])">
-          <button type="button" onclick="document.getElementById('dre-xlsx-input').click()" class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-1.5 font-medium hover:border-[var(--primary)] transition cursor-pointer">
+          <input id="dre-xlsx-input" type="file" accept=".xlsx" class="hidden" onchange="handleDreFileSelect(this.files[0], 'merge')">
+          <input id="dre-xlsx-replace-input" type="file" accept=".xlsx" class="hidden" onchange="handleDreFileSelect(this.files[0], 'replace')">
+          <button type="button" onclick="document.getElementById('dre-xlsx-input').click()" title="Adiciona ou atualiza apenas os meses da planilha enviada, mantendo todo o histórico anterior" class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--primary)]/50 bg-[var(--background)] px-3 py-1.5 font-semibold text-[var(--foreground)] hover:border-[var(--primary)] transition cursor-pointer">
             <svg class="h-4 w-4 text-[var(--primary)] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"></path>
             </svg>
-            <span>Importar Planilha DRE (.xlsx)</span>
+            <span>Importar Mês / Atualizar DRE (.xlsx)</span>
           </button>
           <button id="btn-dre-cat-config" type="button" onclick="toggleDreCatConfig()" class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-1.5 font-medium hover:border-[var(--primary)] transition cursor-pointer">
             <svg class="h-4 w-4 text-[var(--muted-foreground)] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -871,15 +883,26 @@
       <!-- DRE Upload / Publish Status Banner -->
       <div id="dre-upload-status" class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3.5 space-y-1.5 hidden"></div>
 
-      <!-- Collapsible Admin Category Classifier (Open Doors vs Custos Variáveis) -->
+      <!-- Optional Banner when saved DRE history is still v1 (before separating Receita Bruta vs Taxas de Maquininha) -->
+      <div id="dre-v1-upgrade-hint" class="admin-only hidden rounded-xl border border-amber-500/40 bg-amber-500/15 px-4 py-3 flex flex-wrap items-center justify-between gap-3 no-print">
+        <div class="text-amber-800">
+          <strong>Atualize para exibir Taxas de Maquininha separadas:</strong> os dados salvos anteriormente (Jan/24 a Nov/26) só guardavam o valor líquido. Reenvie sua planilha completa <code>fluxo-de-caixa.xlsx</code> uma única vez para ativar <strong>Receita Bruta</strong> e <strong>Taxas de Maquininha</strong> em todos os meses (sem perder nada!).
+        </div>
+        <button type="button" onclick="document.getElementById('dre-xlsx-input').click()" class="shrink-0 rounded-lg bg-amber-600 text-white px-3 py-1.5 font-semibold hover:bg-amber-700 cursor-pointer">
+          Reimportar Planilha Agora
+        </button>
+      </div>
+
+      <!-- Collapsible Admin Category Classifier (3 Accounting Groups) -->
       <div id="dre-cat-config-panel" class="hidden rounded-xl border border-[var(--purple)]/40 bg-[var(--card)] p-4 space-y-3 no-print">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3>Classificação das Despesas — Custo Open Doors vs. Custos Variáveis</h3>
-            <p class="text-[var(--muted-foreground)]">Clique em qualquer categoria para alternar entre <strong>Custo Open Doors (Fixo)</strong> e <strong>Custos Variáveis</strong>. O cálculo da DRE atualiza na hora.</p>
+            <h3>Classificação Contábil das Contas da DRE</h3>
+            <p class="text-[var(--muted-foreground)]">Clique em qualquer categoria para alternar entre <strong>Deduções da Receita</strong> (impostos sobre faturamento), <strong>Custos Variáveis</strong> e <strong>Custo Open Doors (Fixo)</strong>. As <em>Taxas de Maquininha</em> entram automaticamente em Deduções da Receita.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="resetDreDefaultCategories()" class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 font-medium hover:border-[var(--primary)] cursor-pointer">Restaurar padrão</button>
+            <button type="button" onclick="confirmReplaceDreHistory()" class="rounded-lg border border-red-300 bg-[var(--background)] px-2.5 py-1.5 font-medium text-red-700 hover:bg-red-50 cursor-pointer">Substituir histórico completo</button>
+            <button type="button" onclick="resetDreDefaultCategories()" class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 font-medium hover:border-[var(--primary)] cursor-pointer">Restaurar padrão contábil</button>
             <button type="button" onclick="toggleDreCatConfig(false)" class="rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] px-3 py-1.5 font-semibold hover:opacity-90 cursor-pointer">Concluir</button>
           </div>
         </div>
@@ -896,23 +919,23 @@
         <div class="space-y-1 max-w-xl mx-auto">
           <h3>Importe sua Planilha de Fluxo de Caixa para ativar a DRE</h3>
           <p id="dre-empty-desc" class="text-[var(--muted-foreground)]">
-            Por segurança, nenhum valor financeiro fica exposto no repositório público. Ao subir a planilha <strong>fluxo-de-caixa.xlsx</strong> aqui, o painel calcula toda a DRE (2024, 2025 e 2026), criptografa em <strong>AES-256</strong> com sua senha de Administrador e publica automaticamente no GitHub.
+            Por segurança, nenhum valor financeiro fica exposto no repositório público. Ao subir a planilha <strong>fluxo-de-caixa.xlsx</strong> aqui, o painel gera a DRE contábil completa, criptografa em <strong>AES-256</strong> com sua senha de Administrador e publica automaticamente no GitHub.
           </p>
         </div>
-        <div id="dre-dropzone" class="admin-only mx-auto max-w-lg rounded-xl border-2 border-dashed border-[var(--border)] bg-[var(--background)]/70 p-6 hover:border-[var(--primary)] transition cursor-pointer" onclick="document.getElementById('dre-xlsx-input').click()" ondragover="event.preventDefault(); this.classList.add('border-[var(--primary)]');" ondragleave="this.classList.remove('border-[var(--primary)]');" ondrop="event.preventDefault(); this.classList.remove('border-[var(--primary)]'); if(event.dataTransfer.files[0]) handleDreFileSelect(event.dataTransfer.files[0]);">
+        <div id="dre-dropzone" class="admin-only mx-auto max-w-lg rounded-xl border-2 border-dashed border-[var(--border)] bg-[var(--background)]/70 p-6 hover:border-[var(--primary)] transition cursor-pointer" onclick="document.getElementById('dre-xlsx-input').click()" ondragover="event.preventDefault(); this.classList.add('border-[var(--primary)]');" ondragleave="this.classList.remove('border-[var(--primary)]');" ondrop="event.preventDefault(); this.classList.remove('border-[var(--primary)]'); if(event.dataTransfer.files[0]) handleDreFileSelect(event.dataTransfer.files[0], 'merge');">
           <div class="font-semibold text-[var(--foreground)]">Clique ou arraste o arquivo <span class="text-[var(--primary)]">fluxo-de-caixa.xlsx</span> aqui</div>
-          <p class="text-[var(--muted-foreground)] mt-1">Leitura 100% local no navegador • Período Jan/2024 a Nov/2026 (ou mais recente)</p>
+          <p class="text-[var(--muted-foreground)] mt-1">Leitura 100% local • Nos próximos meses, basta subir apenas o mês novo que o histórico anterior é preservado</p>
         </div>
       </div>
 
       <!-- Main DRE Content (shown when DRE_DATA is loaded) -->
       <div id="dre-content" class="space-y-5 hidden">
-        <!-- SEÇÃO 1: PAINEL ANUAL FIXO (2024, 2025 e 2026) -->
+        <!-- SEÇÃO 1: PAINEL ANUAL (2024, 2025 e 2026) -->
         <section id="dre-annual-sticky" class="dre-annual-sticky p-3.5 sm:p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2">
               <span class="h-2.5 w-2.5 rounded-full" style="background:var(--purple)"></span>
-              <h3 id="dre-annual-heading">Painel Anual Fixo — Consolidado 2024, 2025 e 2026</h3>
+              <h3 id="dre-annual-heading">Painel Anual — Consolidado 2024, 2025 e 2026</h3>
             </div>
             <div class="flex items-center gap-2">
               <span class="hidden sm:inline text-[var(--muted-foreground)]">Clique em um ano para filtrar o painel mensal</span>
@@ -922,12 +945,12 @@
           <div id="dre-annual-grid" class="dre-annual-grid"></div>
         </section>
 
-        <!-- SEÇÃO 2: PAINEL MENSAL (CARDS ESTILO DRE + TABELA MÊS A MÊS) -->
+        <!-- SEÇÃO 2: PAINEL MENSAL (CARDS ESTILO DRE + DETALHAMENTO POR MÊS) -->
         <section class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3.5 sm:p-4 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 id="dre-monthly-heading">Painel Mensal — Ano de 2026</h3>
-              <p class="text-[var(--muted-foreground)]">Clique em qualquer cartão de mês para abrir o detalhamento por categoria de despesa</p>
+              <p class="text-[var(--muted-foreground)]">Clique em qualquer cartão de mês para abrir o detalhamento contábil completo daquele mês</p>
             </div>
             <div id="dre-year-filters" class="flex flex-wrap items-center gap-1.5 no-print"></div>
           </div>
@@ -943,10 +966,11 @@
         <section class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3.5 sm:p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3>Demonstrativo Detalhado Mês a Mês (Categorias da DRE)</h3>
-              <p class="text-[var(--muted-foreground)]">Role horizontalmente para comparar os meses — a coluna de categorias permanece fixa à esquerda</p>
+              <h3>Demonstrativo Contábil Detalhado Mês a Mês (DRE Completa)</h3>
+              <p class="text-[var(--muted-foreground)]">Role horizontalmente para comparar os meses — a coluna de contas da DRE permanece fixa à esquerda</p>
             </div>
             <div class="flex flex-wrap items-center gap-2 no-print">
+              <button id="btn-dre-exp-ded" type="button" onclick="toggleDreMatrixGroup('ded')" class="rounded-lg border border-red-300 px-2.5 py-1 font-medium cursor-pointer" style="background:rgba(220,38,38,0.08); color:#B91C1C">Ocultar Deduções</button>
               <button id="btn-dre-exp-var" type="button" onclick="toggleDreMatrixGroup('var')" class="rounded-lg border border-[var(--butter-border)] px-2.5 py-1 font-medium cursor-pointer" style="background:rgba(249,231,159,0.45); color:#7A5F0A">Ocultar Custos Variáveis</button>
               <button id="btn-dre-exp-od" type="button" onclick="toggleDreMatrixGroup('od')" class="rounded-lg border border-[var(--purple)]/40 px-2.5 py-1 font-medium cursor-pointer" style="background:rgba(124,58,237,0.10); color:#6D28D9">Ocultar Custo Open Doors</button>
             </div>
@@ -1874,6 +1898,7 @@ const state = {
   commTypeFilter: 'all',
   mobileFiltersOpen: false,
   dreYear: '2026', // 'all' | '2026' | '2025' | '2024'
+  dreExpandDed: true,
   dreExpandVar: true,
   dreExpandOd: true,
   dreSelectedYm: null,
@@ -4160,6 +4185,10 @@ const DRE_MONTH_NAMES = [
 ];
 const DRE_MONTH_SHORT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 
+const DRE_DEFAULT_DEDUCTION_CATS = [
+  'Impostos (Simples / Taxas)'
+];
+
 const DRE_DEFAULT_OPEN_DOORS_CATS = [
   'Aluguel',
   'IPTU',
@@ -4350,13 +4379,15 @@ async function parseDreXlsxFile(file) {
     const ym = parseDreDateToYm(row[colMap.dtPag]) || parseDreDateToYm(row[colMap.dtVenc]);
     if (!ym) continue;
 
-    if (!monthly[ym]) monthly[ym] = { rec: 0, cats: {} };
+    if (!monthly[ym]) monthly[ym] = { recBruto: 0, taxas: 0, rec: 0, cats: {} };
 
     if (tipo === 'receita') {
-      const vLiq = parseDreNumber(row[colMap.valorLiq]);
       const vBruto = parseDreNumber(row[colMap.valor]);
-      const amount = vLiq !== 0 ? vLiq : vBruto;
-      monthly[ym].rec += amount;
+      const vLiq = parseDreNumber(row[colMap.valorLiq]);
+      const brutoFinal = vBruto !== 0 ? vBruto : vLiq;
+      const liqFinal = vLiq !== 0 ? vLiq : brutoFinal;
+      monthly[ym].recBruto += brutoFinal;
+      monthly[ym].rec += liqFinal;
       paidReceitas++;
     } else {
       const amount = Math.abs(parseDreNumber(row[colMap.valor]));
@@ -4374,9 +4405,11 @@ async function parseDreXlsxFile(file) {
     throw new Error('Nenhum lançamento pago de Receita ou Despesa foi encontrado. Verifique se o arquivo é a planilha de Fluxo de Caixa.');
   }
 
-  // Round all values cleanly to 2 decimal places
+  // Round all values cleanly to 2 decimal places keeping recBruto - taxas === rec
   for (const ym of yms) {
+    monthly[ym].recBruto = Math.round(monthly[ym].recBruto * 100) / 100;
     monthly[ym].rec = Math.round(monthly[ym].rec * 100) / 100;
+    monthly[ym].taxas = Math.round(Math.max(0, monthly[ym].recBruto - monthly[ym].rec) * 100) / 100;
     for (const k of Object.keys(monthly[ym].cats)) {
       monthly[ym].cats[k] = Math.round(monthly[ym].cats[k] * 100) / 100;
     }
@@ -4385,19 +4418,20 @@ async function parseDreXlsxFile(file) {
   const yearsSet = new Set(yms.map(y => y.slice(0, 4)));
   const years = Array.from(yearsSet).sort();
 
-  // Preserve previous custom Open Doors classifications if already configured
+  // Preserve previous custom Deduction & Open Doors classifications if already configured
+  const prevDed = (DRE_DATA && Array.isArray(DRE_DATA.deductionCats))
+    ? DRE_DATA.deductionCats
+    : DRE_DEFAULT_DEDUCTION_CATS;
   const prevOd = (DRE_DATA && Array.isArray(DRE_DATA.openDoorsCats) && DRE_DATA.openDoorsCats.length)
     ? DRE_DATA.openDoorsCats
     : DRE_DEFAULT_OPEN_DOORS_CATS;
-  const prevOdNorm = new Set(prevOd.map(normText));
-  const openDoorsCats = Array.from(allCatsSeen).filter(c => prevOdNorm.has(normText(c)));
-  // Ensure default Open Doors names stay recorded even if not yet present
-  for (const c of prevOd) {
-    if (!openDoorsCats.some(x => normText(x) === normText(c))) openDoorsCats.push(c);
-  }
+
+  const dedList = [...prevDed];
+  const dedNorm = new Set(dedList.map(normText));
+  const odList = prevOd.filter(c => !dedNorm.has(normText(c)));
 
   return {
-    v: 1,
+    v: 2,
     meta: {
       file: file.name || 'fluxo-de-caixa.xlsx',
       updatedAt: new Date().toISOString(),
@@ -4409,19 +4443,85 @@ async function parseDreXlsxFile(file) {
       years
     },
     monthly,
-    openDoorsCats
+    deductionCats: dedList,
+    openDoorsCats: odList
   };
 }
 
-function getDreOpenDoorsSet() {
-  const list = (DRE_DATA && Array.isArray(DRE_DATA.openDoorsCats))
-    ? DRE_DATA.openDoorsCats
-    : DRE_DEFAULT_OPEN_DOORS_CATS;
+function mergeDreData(existing, incoming) {
+  if (!existing || !existing.monthly || !Object.keys(existing.monthly).length) {
+    const addedMonths = Object.keys(incoming.monthly || {}).sort();
+    return { data: incoming, addedMonths, updatedMonths: [] };
+  }
+  const mergedMonthly = {};
+  for (const [ym, val] of Object.entries(existing.monthly)) {
+    mergedMonthly[ym] = {
+      rec: val.rec || 0,
+      ...(val.recBruto !== undefined ? { recBruto: val.recBruto } : {}),
+      ...(val.taxas !== undefined ? { taxas: val.taxas } : {}),
+      cats: { ...(val.cats || {}) }
+    };
+  }
+  const addedMonths = [];
+  const updatedMonths = [];
+  for (const [ym, val] of Object.entries(incoming.monthly || {})) {
+    if (mergedMonthly[ym]) updatedMonths.push(ym);
+    else addedMonths.push(ym);
+    mergedMonthly[ym] = {
+      recBruto: val.recBruto,
+      taxas: val.taxas,
+      rec: val.rec,
+      cats: { ...(val.cats || {}) }
+    };
+  }
+  addedMonths.sort();
+  updatedMonths.sort();
+
+  const allYms = Object.keys(mergedMonthly).sort();
+  const years = Array.from(new Set(allYms.map(y => y.slice(0, 4)))).sort();
+  const dedCats = Array.isArray(existing.deductionCats) ? [...existing.deductionCats] : [...(incoming.deductionCats || DRE_DEFAULT_DEDUCTION_CATS)];
+  const odCats = Array.isArray(existing.openDoorsCats) ? [...existing.openDoorsCats] : [...(incoming.openDoorsCats || DRE_DEFAULT_OPEN_DOORS_CATS)];
+
+  return {
+    data: {
+      v: 2,
+      meta: {
+        file: incoming.meta?.file || existing.meta?.file || 'fluxo-de-caixa.xlsx',
+        updatedAt: new Date().toISOString(),
+        minYm: allYms[0],
+        maxYm: allYms[allYms.length - 1],
+        totalRows: (existing.meta?.totalRows || 0) + (incoming.meta?.totalRows || 0),
+        paidReceitas: incoming.meta?.paidReceitas || 0,
+        paidDespesas: incoming.meta?.paidDespesas || 0,
+        years
+      },
+      monthly: mergedMonthly,
+      deductionCats: dedCats,
+      openDoorsCats: odCats
+    },
+    addedMonths,
+    updatedMonths
+  };
+}
+
+function getDreDeductionSet() {
+  const list = (DRE_DATA && Array.isArray(DRE_DATA.deductionCats))
+    ? DRE_DATA.deductionCats
+    : DRE_DEFAULT_DEDUCTION_CATS;
   return new Set(list.map(normText));
 }
 
+function getDreOpenDoorsSet() {
+  const dedSet = getDreDeductionSet();
+  const list = (DRE_DATA && Array.isArray(DRE_DATA.openDoorsCats))
+    ? DRE_DATA.openDoorsCats
+    : DRE_DEFAULT_OPEN_DOORS_CATS;
+  return new Set(list.map(normText).filter(c => !dedSet.has(c)));
+}
+
 function getAllDreCategories() {
-  if (!DRE_DATA || !DRE_DATA.monthly) return { varList: [], odList: [], allTotals: {} };
+  if (!DRE_DATA || !DRE_DATA.monthly) return { dedList: [], varList: [], odList: [], allTotals: {} };
+  const dedSet = getDreDeductionSet();
   const odSet = getDreOpenDoorsSet();
   const totals = {};
   for (const m of Object.values(DRE_DATA.monthly)) {
@@ -4431,8 +4531,9 @@ function getAllDreCategories() {
   }
   const all = Object.keys(totals).sort((a, b) => (totals[b] || 0) - (totals[a] || 0));
   return {
-    varList: all.filter(c => !odSet.has(normText(c))),
-    odList: all.filter(c => odSet.has(normText(c))),
+    dedList: all.filter(c => dedSet.has(normText(c))),
+    odList: all.filter(c => !dedSet.has(normText(c)) && odSet.has(normText(c))),
+    varList: all.filter(c => !dedSet.has(normText(c)) && !odSet.has(normText(c))),
     allTotals: totals
   };
 }
@@ -4440,18 +4541,39 @@ function getAllDreCategories() {
 function computeDreMonthStats(ym) {
   const entry = DRE_DATA?.monthly?.[ym];
   if (!entry) {
-    return { ym, hasData: false, rec: 0, varCost: 0, mc: 0, odCost: 0, profit: 0, margin: 0, varCats: [], odCats: [] };
+    return {
+      ym, hasData: false, hasGrossDetail: false,
+      recBruto: 0, taxas: 0, dedTaxes: 0, dedTotal: 0, recLiq: 0,
+      varCost: 0, mc: 0, mcPct: 0, odCost: 0, profit: 0, margin: 0, breakEven: 0,
+      dedCats: [], varCats: [], odCats: []
+    };
   }
+  const dedSet = getDreDeductionSet();
   const odSet = getDreOpenDoorsSet();
-  const rec = Number(entry.rec) || 0;
+  const hasGrossDetail = entry.recBruto !== undefined && entry.recBruto !== null;
+  const recNetCard = Number(entry.rec) || 0;
+  const recBruto = hasGrossDetail ? (Number(entry.recBruto) || 0) : recNetCard;
+  const taxas = hasGrossDetail ? Math.max(0, Number(entry.taxas) || (recBruto - recNetCard)) : 0;
+
+  let dedTaxes = 0;
   let varCost = 0;
   let odCost = 0;
+  const dedCats = [];
   const varCats = [];
   const odCats = [];
+
+  if (taxas > 0.004) {
+    dedCats.push(['Taxas de Maquininha / Cartão', taxas]);
+  }
+
   for (const [cat, rawVal] of Object.entries(entry.cats || {})) {
     const val = Number(rawVal) || 0;
     if (val === 0) continue;
-    if (odSet.has(normText(cat))) {
+    const nc = normText(cat);
+    if (dedSet.has(nc)) {
+      dedTaxes += val;
+      dedCats.push([cat, val]);
+    } else if (odSet.has(nc)) {
       odCost += val;
       odCats.push([cat, val]);
     } else {
@@ -4459,33 +4581,57 @@ function computeDreMonthStats(ym) {
       varCats.push([cat, val]);
     }
   }
+  dedCats.sort((a, b) => b[1] - a[1]);
   varCats.sort((a, b) => b[1] - a[1]);
   odCats.sort((a, b) => b[1] - a[1]);
-  const mc = rec - varCost;
+
+  const dedTotal = taxas + dedTaxes;
+  const recLiq = recBruto - dedTotal;
+  const mc = recLiq - varCost;
+  const mcPct = recLiq > 0 ? (mc / recLiq) * 100 : 0;
   const profit = mc - odCost;
-  const margin = rec > 0 ? (profit / rec) * 100 : 0;
-  return { ym, hasData: true, rec, varCost, mc, odCost, profit, margin, varCats, odCats };
+  const margin = recLiq > 0 ? (profit / recLiq) * 100 : 0;
+  const breakEven = mcPct > 0 ? (odCost / (mcPct / 100)) : 0;
+
+  return {
+    ym, hasData: true, hasGrossDetail,
+    recBruto, taxas, dedTaxes, dedTotal, recLiq,
+    varCost, mc, mcPct, odCost, profit, margin, breakEven,
+    dedCats, varCats, odCats
+  };
 }
 
 function computeDreYearStats(year) {
-  let rec = 0, varCost = 0, odCost = 0;
+  let recBruto = 0, taxas = 0, dedTaxes = 0, varCost = 0, odCost = 0;
   let monthsWithData = 0;
   let lastMonthIdx = -1;
+  let hasGrossDetail = true;
   for (let m = 1; m <= 12; m++) {
     const ym = `${year}-${String(m).padStart(2, '0')}`;
     const st = computeDreMonthStats(ym);
     if (st.hasData) {
       monthsWithData++;
       lastMonthIdx = m - 1;
-      rec += st.rec;
+      if (!st.hasGrossDetail) hasGrossDetail = false;
+      recBruto += st.recBruto;
+      taxas += st.taxas;
+      dedTaxes += st.dedTaxes;
       varCost += st.varCost;
       odCost += st.odCost;
     }
   }
-  const mc = rec - varCost;
+  const dedTotal = taxas + dedTaxes;
+  const recLiq = recBruto - dedTotal;
+  const mc = recLiq - varCost;
+  const mcPct = recLiq > 0 ? (mc / recLiq) * 100 : 0;
   const profit = mc - odCost;
-  const margin = rec > 0 ? (profit / rec) * 100 : 0;
-  return { year, hasData: monthsWithData > 0, monthsWithData, lastMonthIdx, rec, varCost, mc, odCost, profit, margin };
+  const margin = recLiq > 0 ? (profit / recLiq) * 100 : 0;
+  const breakEven = mcPct > 0 ? (odCost / (mcPct / 100)) : 0;
+  return {
+    year, hasData: monthsWithData > 0, hasGrossDetail, monthsWithData, lastMonthIdx,
+    recBruto, taxas, dedTaxes, dedTotal, recLiq,
+    varCost, mc, mcPct, odCost, profit, margin, breakEven
+  };
 }
 
 function fmtDreYmLabel(ym) {
@@ -4506,20 +4652,29 @@ function buildDreCardHtml(title, st, opts = {}) {
   const badgeHtml = opts.badge
     ? `<span class="rounded-full bg-[var(--card)]/85 border border-[var(--border)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--muted-foreground)]">${escHtml(opts.badge)}</span>`
     : '';
-  const profitLabel = isAnnual ? 'Lucro líquido do ano' : 'Lucro líquido do mês';
+  const profitLabel = isAnnual ? '(=) Lucro líquido do ano' : '(=) Lucro líquido do mês';
   const hasData = st.hasData;
 
-  const recStr = hasData ? fmtAccountingBRL(st.rec) : '';
+  const recBrutoStr = hasData ? fmtAccountingBRL(st.recBruto) : '';
+  const dedStr = hasData ? fmtAccountingBRL(st.dedTotal) : '';
+  const recLiqStr = hasData ? fmtAccountingBRL(st.recLiq) : 'R$  -';
   const varStr = hasData ? fmtAccountingBRL(st.varCost) : '';
   const mcStr = hasData ? fmtAccountingBRL(st.mc) : 'R$  -';
   const odStr = hasData ? fmtAccountingBRL(st.odCost) : '';
   const profitStr = hasData ? fmtAccountingBRL(st.profit) : 'R$  -';
   const marginStr = hasData ? fmtDrePct(st.margin) : '0,00%';
+  const beStr = hasData && st.breakEven > 0 ? fmtAccountingBRL(st.breakEven) : 'R$  -';
 
   const profitCls = hasData && st.profit < -0.004 ? 'dre-val-neg' : 'font-semibold';
   const marginCls = !hasData || Math.abs(st.margin) < 0.005
     ? 'dre-margin-zero'
     : (st.margin < 0 ? 'dre-margin-neg' : 'dre-margin-pos');
+
+  const beRowHtml = isAnnual ? `
+        <div class="dre-row">
+          <span class="dre-row-lbl text-[var(--muted-foreground)] font-normal">Ponto de equilíbrio</span>
+          <span class="dre-row-val text-[var(--muted-foreground)]">${escHtml(beStr)}</span>
+        </div>` : '';
 
   return `
     <div ${clickAttr} class="dre-card ${isAnnual ? 'dre-card-annual' : ''} ${isActive ? 'dre-card-active' : ''} ${opts.onClick ? 'cursor-pointer' : ''}">
@@ -4529,19 +4684,27 @@ function buildDreCardHtml(title, st, opts = {}) {
       </div>
       <div class="dre-card-body">
         <div class="dre-row">
-          <span class="dre-row-lbl">Receita Bruta</span>
-          <span class="dre-row-val">${escHtml(recStr)}</span>
+          <span class="dre-row-lbl">(+) Receita Bruta</span>
+          <span class="dre-row-val">${escHtml(recBrutoStr)}</span>
         </div>
         <div class="dre-row">
-          <span class="dre-row-lbl">Custos variáveis</span>
+          <span class="dre-row-lbl text-[#B91C1C]">(-) Deduções (Taxas + Impostos)</span>
+          <span class="dre-row-val">${escHtml(dedStr)}</span>
+        </div>
+        <div class="dre-row dre-row-sep">
+          <span class="dre-row-lbl">(=) Receita Líquida</span>
+          <span class="dre-row-val font-semibold">${escHtml(recLiqStr)}</span>
+        </div>
+        <div class="dre-row">
+          <span class="dre-row-lbl">(-) Custos Variáveis</span>
           <span class="dre-row-val">${escHtml(varStr)}</span>
         </div>
         <div class="dre-row">
-          <span class="dre-row-lbl">Margem de contribuição</span>
+          <span class="dre-row-lbl">(=) Margem de Contribuição</span>
           <span class="dre-row-val">${escHtml(mcStr)}</span>
         </div>
         <div class="dre-row">
-          <span class="dre-row-lbl">Custo Open Doors</span>
+          <span class="dre-row-lbl">(-) Custo Open Doors (Fixo)</span>
           <span class="dre-row-val">${escHtml(odStr)}</span>
         </div>
         <div class="dre-row dre-row-sep">
@@ -4549,9 +4712,10 @@ function buildDreCardHtml(title, st, opts = {}) {
           <span class="dre-row-val ${profitCls}">${escHtml(profitStr)}</span>
         </div>
         <div class="dre-row">
-          <span class="dre-row-lbl">Margem de lucro</span>
+          <span class="dre-row-lbl">(%) Margem Líquida</span>
           <span class="dre-row-val ${marginCls}">${escHtml(marginStr)}</span>
         </div>
+        ${beRowHtml}
       </div>
     </div>
   `;
@@ -4569,7 +4733,8 @@ function toggleDreAnnualCompact() {
 }
 
 function toggleDreMatrixGroup(group) {
-  if (group === 'var') state.dreExpandVar = !state.dreExpandVar;
+  if (group === 'ded') state.dreExpandDed = !state.dreExpandDed;
+  else if (group === 'var') state.dreExpandVar = !state.dreExpandVar;
   else if (group === 'od') state.dreExpandOd = !state.dreExpandOd;
   renderDreMatrix();
 }
@@ -4587,14 +4752,33 @@ function toggleDreCatConfig(forceState) {
   if (state.dreCatConfigOpen) renderDreCatConfig();
 }
 
+function confirmReplaceDreHistory() {
+  if (!SESSION.isAdmin) return;
+  const ok = confirm('Atenção: isso vai substituir TODO o histórico da DRE pelos dados da planilha que você escolher.\n\nSe quiser apenas adicionar um mês novo mantendo 2024–2026, clique em "Cancelar" e use o botão "Importar Mês / Atualizar DRE (.xlsx)".\n\nDeseja continuar e substituir todo o histórico?');
+  if (!ok) return;
+  const inp = document.getElementById('dre-xlsx-replace-input');
+  if (inp) inp.click();
+}
+
 async function toggleDreCategoryGroup(catName) {
   if (!SESSION.isAdmin || !DRE_DATA) return;
-  const list = Array.isArray(DRE_DATA.openDoorsCats) ? [...DRE_DATA.openDoorsCats] : [...DRE_DEFAULT_OPEN_DOORS_CATS];
+  const dedList = Array.isArray(DRE_DATA.deductionCats) ? [...DRE_DATA.deductionCats] : [...DRE_DEFAULT_DEDUCTION_CATS];
+  const odList = Array.isArray(DRE_DATA.openDoorsCats) ? [...DRE_DATA.openDoorsCats] : [...DRE_DEFAULT_OPEN_DOORS_CATS];
   const nTarget = normText(catName);
-  const idx = list.findIndex(c => normText(c) === nTarget);
-  if (idx >= 0) list.splice(idx, 1);
-  else list.push(catName);
-  DRE_DATA.openDoorsCats = list;
+  const inDed = dedList.findIndex(c => normText(c) === nTarget);
+  const inOd = odList.findIndex(c => normText(c) === nTarget);
+
+  // Ciclo contábil: Variável -> Custo Open Doors -> Deduções da Receita -> Variável
+  if (inDed >= 0) {
+    dedList.splice(inDed, 1);
+  } else if (inOd >= 0) {
+    odList.splice(inOd, 1);
+    dedList.push(catName);
+  } else {
+    odList.push(catName);
+  }
+  DRE_DATA.deductionCats = dedList;
+  DRE_DATA.openDoorsCats = odList;
   await markUnpublishedChanges();
   renderDre();
   renderDreCatConfig();
@@ -4602,31 +4786,40 @@ async function toggleDreCategoryGroup(catName) {
 
 async function resetDreDefaultCategories() {
   if (!SESSION.isAdmin || !DRE_DATA) return;
+  DRE_DATA.deductionCats = [...DRE_DEFAULT_DEDUCTION_CATS];
   DRE_DATA.openDoorsCats = [...DRE_DEFAULT_OPEN_DOORS_CATS];
   await markUnpublishedChanges();
   renderDre();
   renderDreCatConfig();
-  showToast('✓ Categorias da DRE restauradas para o padrão.');
+  showToast('✓ Classificação contábil da DRE restaurada para o padrão.');
 }
 
 function renderDreCatConfig() {
   const listEl = document.getElementById('dre-cat-config-list');
   if (!listEl || !DRE_DATA) return;
-  const { varList, odList, allTotals } = getAllDreCategories();
+  const { dedList, varList, odList, allTotals } = getAllDreCategories();
+  const dedSet = getDreDeductionSet();
   const odSet = getDreOpenDoorsSet();
-  const allCats = [...odList, ...varList].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const allCats = [...dedList, ...odList, ...varList].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
   listEl.innerHTML = allCats.map(cat => {
-    const isOd = odSet.has(normText(cat));
-    const badgeCls = isOd ? 'badge-planos' : 'badge-yellow';
-    const badgeTxt = isOd ? 'Custo Open Doors' : 'Custo Variável';
+    const nc = normText(cat);
+    let badgeCls = 'badge-yellow';
+    let badgeTxt = 'Custo Variável';
+    if (dedSet.has(nc)) {
+      badgeCls = 'badge-ded';
+      badgeTxt = 'Deduções da Receita';
+    } else if (odSet.has(nc)) {
+      badgeCls = 'badge-planos';
+      badgeTxt = 'Custo Open Doors';
+    }
     const safeArg = escHtml(JSON.stringify(cat));
     return `
       <button type="button" onclick="toggleDreCategoryGroup(${safeArg})"
         class="flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--background)]/70 px-3 py-2 text-left hover:border-[var(--primary)] transition cursor-pointer">
         <div class="min-w-0">
           <div class="font-semibold text-[var(--foreground)] truncate" title="${escHtml(cat)}">${escHtml(cat)}</div>
-          <div class="text-[var(--muted-foreground)] tabular-nums">${fmtBRL(allTotals[cat] || 0)} (2024–2026)</div>
+          <div class="text-[var(--muted-foreground)] tabular-nums">${fmtBRL(allTotals[cat] || 0)} (acumulado)</div>
         </div>
         <span class="${badgeCls} shrink-0 rounded-full px-2 py-0.5 font-semibold">${badgeTxt}</span>
       </button>
@@ -4650,10 +4843,11 @@ function renderDreMonthDetail() {
   }
   const yr = ym.slice(0, 4);
   const moName = DRE_MONTH_NAMES[parseInt(ym.slice(5, 7), 10) - 1] || ym;
+  const basePct = st.recLiq > 0 ? st.recLiq : st.recBruto;
   const renderCatList = (items, total, accent) => {
     if (!items.length) return `<p class="text-[var(--muted-foreground)]">Nenhum lançamento neste grupo.</p>`;
     return items.map(([cat, val]) => {
-      const pct = st.rec > 0 ? (val / st.rec) * 100 : 0;
+      const pct = basePct > 0 ? (val / basePct) * 100 : 0;
       const barW = total > 0 ? Math.min(100, (val / total) * 100) : 0;
       return `
         <div class="space-y-0.5">
@@ -4673,12 +4867,24 @@ function renderDreMonthDetail() {
   box.innerHTML = `
     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-2">
       <div>
-        <h4>Detalhamento de Despesas — ${escHtml(moName)} de ${escHtml(yr)}</h4>
-        <p class="text-[var(--muted-foreground)]">Receita Bruta (líq. maquininha): <strong>${fmtBRL(st.rec)}</strong> • Lucro líquido: <strong class="${st.profit < 0 ? 'dre-val-neg' : 'dre-margin-pos'}">${fmtAccountingBRL(st.profit)} (${fmtDrePct(st.margin)})</strong></p>
+        <h4>Detalhamento Contábil — ${escHtml(moName)} de ${escHtml(yr)}</h4>
+        <p class="text-[var(--muted-foreground)]">
+          Receita Bruta: <strong>${fmtBRL(st.recBruto)}</strong> •
+          Receita Líquida: <strong>${fmtBRL(st.recLiq)}</strong> •
+          Lucro Líquido: <strong class="${st.profit < 0 ? 'dre-val-neg' : 'dre-margin-pos'}">${fmtAccountingBRL(st.profit)} (${fmtDrePct(st.margin)})</strong> •
+          Ponto de Equilíbrio: <strong>${st.breakEven > 0 ? fmtBRL(st.breakEven) : '—'}</strong>
+        </p>
       </div>
       <button type="button" onclick="toggleDreMonthDetail('${escHtml(ym)}')" class="rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1 font-medium hover:border-[var(--primary)] cursor-pointer">Fechar</button>
     </div>
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div class="rounded-lg border border-red-300 bg-[var(--card)] p-3 space-y-2">
+        <div class="flex items-center justify-between border-b border-[var(--border)] pb-1.5">
+          <span class="font-bold text-red-700">Deduções da Receita</span>
+          <span class="font-bold tabular-nums">${fmtBRL(st.dedTotal)}</span>
+        </div>
+        <div class="space-y-2">${renderCatList(st.dedCats, st.dedTotal, '#DC2626')}</div>
+      </div>
       <div class="rounded-lg border border-[var(--butter-border)] bg-[var(--card)] p-3 space-y-2">
         <div class="flex items-center justify-between border-b border-[var(--border)] pb-1.5">
           <span class="font-bold" style="color:#7A5F0A">Custos Variáveis</span>
@@ -4737,8 +4943,10 @@ function renderDreMatrix() {
   const wrap = document.getElementById('dre-matrix-wrap');
   if (!wrap || !DRE_DATA) return;
 
+  const btnDed = document.getElementById('btn-dre-exp-ded');
   const btnVar = document.getElementById('btn-dre-exp-var');
   const btnOd = document.getElementById('btn-dre-exp-od');
+  if (btnDed) btnDed.textContent = state.dreExpandDed ? 'Ocultar Deduções' : 'Expandir Deduções';
   if (btnVar) btnVar.textContent = state.dreExpandVar ? 'Ocultar Custos Variáveis' : 'Expandir Custos Variáveis';
   if (btnOd) btnOd.textContent = state.dreExpandOd ? 'Ocultar Custo Open Doors' : 'Expandir Custo Open Doors';
 
@@ -4753,17 +4961,23 @@ function renderDreMatrix() {
   }
 
   const mStats = yms.map(ym => computeDreMonthStats(ym));
-  const totRec = mStats.reduce((s, x) => s + x.rec, 0);
+  const totRecBruto = mStats.reduce((s, x) => s + x.recBruto, 0);
+  const totTaxas = mStats.reduce((s, x) => s + x.taxas, 0);
+  const totDed = mStats.reduce((s, x) => s + x.dedTotal, 0);
+  const totRecLiq = totRecBruto - totDed;
   const totVar = mStats.reduce((s, x) => s + x.varCost, 0);
-  const totMc = totRec - totVar;
+  const totMc = totRecLiq - totVar;
+  const totMcPct = totRecLiq > 0 ? (totMc / totRecLiq) * 100 : 0;
   const totOd = mStats.reduce((s, x) => s + x.odCost, 0);
   const totProfit = totMc - totOd;
-  const totMargin = totRec > 0 ? (totProfit / totRec) * 100 : 0;
+  const totMargin = totRecLiq > 0 ? (totProfit / totRecLiq) * 100 : 0;
+  const totBreakEven = totMcPct > 0 ? (totOd / (totMcPct / 100)) : 0;
 
-  const { varList, odList } = getAllDreCategories();
+  const { dedList, varList, odList } = getAllDreCategories();
   const filterNonZeroCats = (cats) => cats.filter(cat =>
     yms.some(ym => (DRE_DATA.monthly[ym]?.cats?.[cat] || 0) > 0)
   );
+  const activeDedCats = filterNonZeroCats(dedList);
   const activeVarCats = filterNonZeroCats(varList);
   const activeOdCats = filterNonZeroCats(odList);
 
@@ -4789,6 +5003,14 @@ function renderDreMatrix() {
     `;
   }).join('');
 
+  const taxasSubRow = totTaxas > 0.004 ? `
+      <tr class="dre-matrix-row-sub">
+        <td class="dre-sticky-col pl-4">• Taxas de Maquininha / Cartão</td>
+        ${mStats.map(s => `<td>${cellVal(s.taxas)}</td>`).join('')}
+        <td class="dre-matrix-total-col">${cellVal(totTaxas)}</td>
+      </tr>
+  ` : '';
+
   const headCols = yms.map(ym => `<th>${escHtml(fmtDreYmLabel(ym))}</th>`).join('');
   const totalLabel = state.dreYear === 'all' ? 'Total Geral' : `Total ${state.dreYear}`;
 
@@ -4796,18 +5018,29 @@ function renderDreMatrix() {
     <table class="dre-matrix-table">
       <thead>
         <tr>
-          <th class="dre-sticky-col">Linha da DRE / Categoria</th>
+          <th class="dre-sticky-col">Conta Contábil da DRE</th>
           ${headCols}
           <th class="dre-matrix-total-col">${escHtml(totalLabel)}</th>
         </tr>
       </thead>
       <tbody>
         <tr class="dre-matrix-row-rec">
-          <td class="dre-sticky-col">(+) Receita Bruta (Líq. Maquininha)</td>
-          ${mStats.map(s => `<td>${cellVal(s.rec)}</td>`).join('')}
-          <td class="dre-matrix-total-col">${cellVal(totRec)}</td>
+          <td class="dre-sticky-col">(+) Receita Bruta</td>
+          ${mStats.map(s => `<td>${cellVal(s.recBruto)}</td>`).join('')}
+          <td class="dre-matrix-total-col">${cellVal(totRecBruto)}</td>
         </tr>
-        <tr class="dre-matrix-row-var cursor-pointer" onclick="toggleDreMatrixGroup('var')" title="Clique para expandir ou ocultar categorias">
+        <tr class="dre-matrix-row-ded cursor-pointer" onclick="toggleDreMatrixGroup('ded')" title="Clique para expandir ou ocultar deduções">
+          <td class="dre-sticky-col">${state.dreExpandDed ? '▾' : '▸'} (-) Deduções da Receita</td>
+          ${mStats.map(s => `<td>${cellVal(s.dedTotal)}</td>`).join('')}
+          <td class="dre-matrix-total-col">${cellVal(totDed)}</td>
+        </tr>
+        ${state.dreExpandDed ? (taxasSubRow + renderCatSubRows(activeDedCats)) : ''}
+        <tr class="dre-matrix-row-net">
+          <td class="dre-sticky-col">(=) Receita Líquida</td>
+          ${mStats.map(s => `<td>${cellVal(s.recLiq)}</td>`).join('')}
+          <td class="dre-matrix-total-col">${cellVal(totRecLiq)}</td>
+        </tr>
+        <tr class="dre-matrix-row-var cursor-pointer" onclick="toggleDreMatrixGroup('var')" title="Clique para expandir ou ocultar custos variáveis">
           <td class="dre-sticky-col">${state.dreExpandVar ? '▾' : '▸'} (-) Custos Variáveis</td>
           ${mStats.map(s => `<td>${cellVal(s.varCost)}</td>`).join('')}
           <td class="dre-matrix-total-col">${cellVal(totVar)}</td>
@@ -4818,24 +5051,29 @@ function renderDreMatrix() {
           ${mStats.map(s => `<td>${cellVal(s.mc, true)}</td>`).join('')}
           <td class="dre-matrix-total-col">${cellVal(totMc, true)}</td>
         </tr>
-        <tr class="dre-matrix-row-od cursor-pointer" onclick="toggleDreMatrixGroup('od')" title="Clique para expandir ou ocultar categorias">
+        <tr class="dre-matrix-row-od cursor-pointer" onclick="toggleDreMatrixGroup('od')" title="Clique para expandir ou ocultar custos fixos">
           <td class="dre-sticky-col">${state.dreExpandOd ? '▾' : '▸'} (-) Custo Open Doors (Fixo)</td>
           ${mStats.map(s => `<td>${cellVal(s.odCost)}</td>`).join('')}
           <td class="dre-matrix-total-col">${cellVal(totOd)}</td>
         </tr>
         ${state.dreExpandOd ? renderCatSubRows(activeOdCats) : ''}
         <tr class="dre-matrix-row-profit">
-          <td class="dre-sticky-col">(=) Lucro Líquido</td>
+          <td class="dre-sticky-col">(=) Lucro / Prejuízo Líquido</td>
           ${mStats.map(s => `<td>${cellVal(s.profit, true)}</td>`).join('')}
           <td class="dre-matrix-total-col">${cellVal(totProfit, true)}</td>
         </tr>
         <tr class="dre-matrix-row-margin">
-          <td class="dre-sticky-col">(%) Margem de Lucro</td>
+          <td class="dre-sticky-col">(%) Margem de Lucro Líquida</td>
           ${mStats.map(s => {
             const cls = s.margin < -0.004 ? 'dre-margin-neg' : (s.margin > 0.004 ? 'dre-margin-pos' : 'dre-margin-zero');
             return `<td class="${cls}">${escHtml(fmtDrePct(s.margin))}</td>`;
           }).join('')}
           <td class="dre-matrix-total-col ${totMargin < -0.004 ? 'dre-margin-neg' : 'dre-margin-pos'}">${escHtml(fmtDrePct(totMargin))}</td>
+        </tr>
+        <tr class="dre-matrix-row-be">
+          <td class="dre-sticky-col">Ponto de Equilíbrio (Rec. Líq.)</td>
+          ${mStats.map(s => `<td>${cellVal(s.breakEven)}</td>`).join('')}
+          <td class="dre-matrix-total-col">${cellVal(totBreakEven)}</td>
         </tr>
       </tbody>
     </table>
@@ -4848,6 +5086,7 @@ function renderDre() {
   const metaEl = document.getElementById('dre-meta-info');
   const emptyDesc = document.getElementById('dre-empty-desc');
   const cfgBtn = document.getElementById('btn-dre-cat-config');
+  const v1Hint = document.getElementById('dre-v1-upgrade-hint');
   if (!emptyEl || !contentEl) return;
 
   const hasData = Boolean(DRE_DATA && DRE_DATA.monthly && Object.keys(DRE_DATA.monthly).length > 0);
@@ -4856,12 +5095,17 @@ function renderDre() {
   if (cfgBtn) cfgBtn.classList.toggle('hidden', !hasData);
 
   if (!hasData) {
+    if (v1Hint) v1Hint.classList.add('hidden');
     if (emptyDesc && !SESSION.isAdmin) {
       emptyDesc.textContent = 'Os dados da DRE ainda não foram importados e publicados pela administração.';
     }
     if (metaEl) metaEl.textContent = 'Aguardando importação da planilha de Fluxo de Caixa (.xlsx)';
     return;
   }
+
+  // Show gentle upgrade notice to Admin if any saved month is still v1 (missing recBruto / taxas)
+  const needsV2Gross = Object.values(DRE_DATA.monthly).some(m => m.recBruto === undefined || m.recBruto === null);
+  if (v1Hint) v1Hint.classList.toggle('hidden', !(SESSION.isAdmin && needsV2Gross));
 
   const years = (DRE_DATA.meta?.years || ['2024', '2025', '2026']).slice().sort();
   if (state.dreYear !== 'all' && !years.includes(state.dreYear)) {
@@ -4870,16 +5114,17 @@ function renderDre() {
 
   if (metaEl) {
     const updDate = DRE_DATA.meta?.updatedAt ? new Date(DRE_DATA.meta.updatedAt).toLocaleDateString('pt-BR') : '';
-    metaEl.textContent = `Período: ${fmtDreYmLabel(DRE_DATA.meta.minYm)} a ${fmtDreYmLabel(DRE_DATA.meta.maxYm)} • Receitas já líquidas de taxas de maquininha${updDate ? ` • Atualizado em ${updDate}` : ''}`;
+    const totMonths = Object.keys(DRE_DATA.monthly).length;
+    metaEl.textContent = `Período: ${fmtDreYmLabel(DRE_DATA.meta.minYm)} a ${fmtDreYmLabel(DRE_DATA.meta.maxYm)} (${totMonths} meses) • DRE Contábil (Regime de Caixa)${updDate ? ` • Atualizado em ${updDate}` : ''}`;
   }
 
-  // 1. Painel Anual Fixo (2024, 2025 e 2026 lado a lado)
+  // 1. Painel Anual (2024, 2025 e 2026 lado a lado)
   const annualHeading = document.getElementById('dre-annual-heading');
   if (annualHeading && years.length) {
     const yrTxt = years.length > 1
       ? years.slice(0, -1).join(', ') + ' e ' + years[years.length - 1]
       : years[0];
-    annualHeading.textContent = `Painel Anual Fixo — Consolidado ${yrTxt}`;
+    annualHeading.textContent = `Painel Anual — Consolidado ${yrTxt}`;
   }
   const annualGrid = document.getElementById('dre-annual-grid');
   const toggleBtn = document.getElementById('btn-dre-toggle-annual');
@@ -4944,30 +5189,55 @@ function renderDre() {
   if (typeof updateGitHubUI === 'function') updateGitHubUI();
 }
 
-async function handleDreFileSelect(file) {
+async function handleDreFileSelect(file, mode = 'merge') {
   if (!file || !SESSION.isAdmin) return;
   const stEl = document.getElementById('dre-upload-status');
   const fileInp = document.getElementById('dre-xlsx-input');
+  const replaceInp = document.getElementById('dre-xlsx-replace-input');
   if (stEl) {
     stEl.classList.remove('hidden');
     stEl.innerHTML = `<div class="text-[var(--primary)] font-semibold">Lendo planilha DRE "${escHtml(file.name)}" no navegador...</div>`;
   }
   try {
     const parsed = await parseDreXlsxFile(file);
-    DRE_DATA = parsed;
-    const latestYear = parsed.meta.years[parsed.meta.years.length - 1] || '2026';
+    let summaryDetail = '';
+    if (mode === 'replace' || !DRE_DATA || !DRE_DATA.monthly || !Object.keys(DRE_DATA.monthly).length) {
+      DRE_DATA = parsed;
+      const rangeTxt = `${fmtDreYmLabel(parsed.meta.minYm)} a ${fmtDreYmLabel(parsed.meta.maxYm)}`;
+      summaryDetail = `histórico completo carregado (${rangeTxt})`;
+    } else {
+      const merged = mergeDreData(DRE_DATA, parsed);
+      DRE_DATA = merged.data;
+      const parts = [];
+      if (merged.addedMonths.length) {
+        const lbls = merged.addedMonths.length <= 4
+          ? merged.addedMonths.map(fmtDreYmLabel).join(', ')
+          : `${fmtDreYmLabel(merged.addedMonths[0])} a ${fmtDreYmLabel(merged.addedMonths[merged.addedMonths.length - 1])}`;
+        parts.push(`${merged.addedMonths.length} mês(es) novo(s) adicionado(s): ${lbls}`);
+      }
+      if (merged.updatedMonths.length) {
+        const lbls = merged.updatedMonths.length <= 4
+          ? merged.updatedMonths.map(fmtDreYmLabel).join(', ')
+          : `${fmtDreYmLabel(merged.updatedMonths[0])} a ${fmtDreYmLabel(merged.updatedMonths[merged.updatedMonths.length - 1])}`;
+        parts.push(`${merged.updatedMonths.length} mês(es) atualizado(s): ${lbls}`);
+      }
+      const totalRange = `${fmtDreYmLabel(DRE_DATA.meta.minYm)} a ${fmtDreYmLabel(DRE_DATA.meta.maxYm)}`;
+      summaryDetail = `${parts.join(' • ')} — histórico preservado (${totalRange})`;
+    }
+
+    const latestYear = DRE_DATA.meta.years[DRE_DATA.meta.years.length - 1] || '2026';
     state.dreYear = latestYear;
     state.dreSelectedYm = null;
     await markUnpublishedChanges();
     renderDre();
 
-    const rangeTxt = `${fmtDreYmLabel(parsed.meta.minYm)} a ${fmtDreYmLabel(parsed.meta.maxYm)}`;
-    const summaryLine = `✓ DRE carregada com sucesso (${rangeTxt} • ${parsed.meta.paidReceitas.toLocaleString('pt-BR')} receitas pagas e ${parsed.meta.paidDespesas.toLocaleString('pt-BR')} despesas pagas).`;
+    const rangeTxt = `${fmtDreYmLabel(DRE_DATA.meta.minYm)} a ${fmtDreYmLabel(DRE_DATA.meta.maxYm)}`;
+    const summaryLine = `✓ DRE atualizada com sucesso: ${summaryDetail}.`;
 
     if (isGitHubConfigured() && GH_CONFIG.autoPublish) {
       if (stEl) {
         stEl.innerHTML = `
-          <div class="font-semibold text-emerald-700">${summaryLine}</div>
+          <div class="font-semibold text-emerald-700">${escHtml(summaryLine)}</div>
           <div id="dre-auto-pub-msg" class="font-medium text-[var(--primary)]">Publicando DRE criptografada automaticamente no GitHub...</div>
         `;
       }
@@ -4981,7 +5251,7 @@ async function handleDreFileSelect(file) {
         );
         if (stEl) {
           stEl.innerHTML = `
-            <div class="font-semibold text-emerald-700">${summaryLine}</div>
+            <div class="font-semibold text-emerald-700">${escHtml(summaryLine)}</div>
             <div class="font-semibold text-emerald-700">✓ Criptografada em AES-256 e publicada no GitHub! Em ~1 minuto já estará disponível no site.</div>
           `;
         }
@@ -4989,7 +5259,7 @@ async function handleDreFileSelect(file) {
       } catch (pubErr) {
         if (stEl) {
           stEl.innerHTML = `
-            <div class="font-semibold text-emerald-700">${summaryLine}</div>
+            <div class="font-semibold text-emerald-700">${escHtml(summaryLine)}</div>
             <div class="font-semibold text-red-600">Salvo neste navegador, mas falhou ao publicar no GitHub: ${escHtml(pubErr.message)}</div>
             <button type="button" onclick="quickPublishFromDre()" class="mt-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] px-3 py-1 font-semibold cursor-pointer">Tentar publicar novamente</button>
           `;
@@ -4997,7 +5267,7 @@ async function handleDreFileSelect(file) {
       }
     } else if (stEl) {
       stEl.innerHTML = `
-        <div class="font-semibold text-emerald-700">${summaryLine}</div>
+        <div class="font-semibold text-emerald-700">${escHtml(summaryLine)}</div>
         <div class="flex flex-wrap items-center gap-2 pt-1">
           <span class="text-[var(--muted-foreground)]">Clique abaixo para criptografar em AES-256 e publicar no GitHub:</span>
           <button type="button" onclick="quickPublishFromDre()" class="rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] px-3 py-1 font-semibold hover:opacity-90 cursor-pointer">
@@ -5012,6 +5282,7 @@ async function handleDreFileSelect(file) {
     }
   } finally {
     if (fileInp) fileInp.value = '';
+    if (replaceInp) replaceInp.value = '';
   }
 }
 
@@ -6224,7 +6495,7 @@ function buildStandaloneHtmlString(authVaultStr) {
     'chart-tooltip', 'active-chips', 'upload-status', 'lock-error', 'ue-error',
     'share-link-feedback', 'header-user-badge', 'gh-publish-feedback', 'gh-config-feedback',
     'banner-publish-status', 'users-publish-status', 'toast-notification', 'gh-connected-actions', 'upload-gh-connected',
-    'dre-upload-status', 'dre-cat-config-panel', 'dre-month-detail', 'dre-content'
+    'dre-upload-status', 'dre-v1-upgrade-hint', 'dre-cat-config-panel', 'dre-month-detail', 'dre-content'
   ];
   hideIds.forEach(id => {
     const el = clone.querySelector('#' + id);
