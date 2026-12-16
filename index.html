@@ -5636,6 +5636,33 @@ async function parseProjectionXlsxFile(file) {
     return monthly[ym];
   };
 
+  const parseProjDateObj = (val) => {
+    if (val === null || val === undefined || val === '') return null;
+    const s = String(val).trim();
+    const mBR = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+    if (mBR) {
+      let yr = parseInt(mBR[3], 10);
+      if (yr < 100) yr += 2000;
+      const mo = parseInt(mBR[2], 10);
+      const da = parseInt(mBR[1], 10);
+      if (yr >= 2020 && yr <= 2035 && mo >= 1 && mo <= 12 && da >= 1 && da <= 31) {
+        return new Date(Date.UTC(yr, mo - 1, da));
+      }
+    }
+    const mIso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (mIso) return new Date(Date.UTC(parseInt(mIso[1], 10), parseInt(mIso[2], 10) - 1, parseInt(mIso[3], 10)));
+    const num = Number(s);
+    if (!isNaN(num) && num > 40000 && num < 60000) {
+      return new Date(Date.UTC(1899, 11, 30) + Math.floor(num) * 86400000);
+    }
+    return null;
+  };
+  const dateObjToYm = (dt) => {
+    if (!dt) return null;
+    return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
+  };
+  const addUtcDays = (dt, days) => new Date(dt.getTime() + days * 86400000);
+
   for (let r = startRowIdx; r < rowNodes.length; r++) {
     const cNodes = rowNodes[r].getElementsByTagName('c');
     const row = {};
@@ -5652,17 +5679,34 @@ async function parseProjectionXlsxFile(file) {
     const isPaid = (pagoNorm === 'pago' || pagoNorm === 'sim' || pagoNorm === 's');
     const isWaitingCard = pagoNorm.includes('aguard');
 
-    const ym = isPaid
-      ? (parseDreDateToYm(row[colMap.dtPag]) || parseDreDateToYm(row[colMap.dtVenc]))
-      : (parseDreDateToYm(row[colMap.dtVenc]) || parseDreDateToYm(row[colMap.dtPag]));
-    if (!ym) continue;
-
-    const bucket = ensureM(ym);
     if (tipo === 'receita') {
       const vBruto = parseDreNumber(row[colMap.valor]);
       const vLiq = parseDreNumber(row[colMap.valorLiq]);
       const amount = vLiq !== 0 ? vLiq : vBruto;
       if (amount <= 0) continue;
+
+      let dtObj = isPaid
+        ? (parseProjDateObj(row[colMap.dtPag]) || parseProjDateObj(row[colMap.dtVenc]))
+        : (parseProjDateObj(row[colMap.dtVenc]) || parseProjDateObj(row[colMap.dtPag]));
+      if (!dtObj) continue;
+
+      // Regra de compensação Codental para lançamentos com status "Aguardando":
+      // - Débito (~0,67% de taxa): cai em D+1
+      // - Crédito à vista (~1,79% de taxa): cai em D+30 (no mês seguinte)
+      // - Crédito parcelado (>= 2,05% de taxa): Codental já gera cada parcela na data real de recebimento (a cada 30 dias)
+      if (isWaitingCard) {
+        const feePct = (vBruto > 0 && vLiq > 0 && vBruto >= vLiq) ? ((vBruto - vLiq) / vBruto) * 100 : 0;
+        const formaNorm = normText(row['L']);
+        if (formaNorm.includes('debit') || (feePct >= 0.1 && feePct < 1.2)) {
+          dtObj = addUtcDays(dtObj, 1);
+        } else if (feePct >= 1.2 && feePct < 2.05) {
+          dtObj = addUtcDays(dtObj, 30);
+        }
+      }
+
+      const ym = dateObjToYm(dtObj);
+      if (!ym) continue;
+      const bucket = ensureM(ym);
       if (isPaid) bucket.recPaid += amount;
       else if (isWaitingCard) bucket.recCardWait += amount;
       else bucket.recBoletoOpen += amount;
@@ -5670,6 +5714,11 @@ async function parseProjectionXlsxFile(file) {
     } else {
       const amount = Math.abs(parseDreNumber(row[colMap.valor]));
       if (amount <= 0) continue;
+      const ym = isPaid
+        ? (parseDreDateToYm(row[colMap.dtPag]) || parseDreDateToYm(row[colMap.dtVenc]))
+        : (parseDreDateToYm(row[colMap.dtVenc]) || parseDreDateToYm(row[colMap.dtPag]));
+      if (!ym) continue;
+      const bucket = ensureM(ym);
       if (isPaid) bucket.despPaid += amount;
       else bucket.despUnpaid += amount;
       const expLabel = [row[colMap.nome], row[colMap.desc]].filter(Boolean).join(' ');
