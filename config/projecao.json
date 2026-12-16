@@ -1,5 +1,7 @@
 {
-  "diasUteis": 22,
-  "porMes": {},
-  "updatedAt": "2026-12-16T17:15:00.000Z"
+  "diasUteis": 19,
+  "porMes": {
+    "2026-12": 19
+  },
+  "updatedAt": "2026-12-16T17:19:20.659Z"
 }
