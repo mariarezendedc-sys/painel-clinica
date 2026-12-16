@@ -544,6 +544,9 @@
         <button data-tab="commissions" onclick="switchTab('commissions')" class="tab-btn px-3 py-2.5 font-medium border-b-2 transition cursor-pointer flex items-center gap-1.5 border-transparent text-[var(--muted-foreground)]">
           <span>Comissões</span>
         </button>
+        <button data-tab="commissions_annual" onclick="switchTab('commissions_annual')" class="tab-btn px-3 py-2.5 font-medium border-b-2 transition cursor-pointer flex items-center gap-1.5 border-transparent text-[var(--muted-foreground)] hidden">
+          <span>Anual</span>
+        </button>
         <button data-tab="compare" onclick="switchTab('compare')" class="tab-btn px-3 py-2.5 font-medium border-b-2 transition cursor-pointer flex items-center gap-1.5 border-transparent text-[var(--muted-foreground)]">
           <span>Comparativo</span>
         </button>
@@ -750,6 +753,11 @@
     <!-- ==================== TAB 2: COMISSÕES ==================== -->
     <div id="view-commissions" class="tab-view space-y-5 hidden">
       <div id="commissions-content" class="space-y-5"></div>
+    </div>
+
+    <!-- ==================== TAB 2B: ANUAL (COMISSÕES MONIQUE & PAULA) ==================== -->
+    <div id="view-commissions_annual" class="tab-view space-y-5 hidden">
+      <div id="commissions-annual-content" class="space-y-5"></div>
     </div>
 
     <!-- ==================== TAB 3: COMPARATIVO 2024 × 2025 × 2026 ==================== -->
@@ -2198,6 +2206,7 @@ const state = {
   commPage: 1,
   commSearch: '',
   commTypeFilter: 'all',
+  commAnnualYear: 2026,
   mobileFiltersOpen: false,
   dreYear: '2026', // 'all' | '2026' | '2025' | '2024'
   dreExpandDed: true,
@@ -2817,7 +2826,7 @@ function onCompositionPeriodChange(val) {
 function getAllowedTabs() {
   if (SESSION.isAdmin) return ['overview', 'commissions', 'compare', 'dre', 'projection', 'records', 'schedule'];
   const prof = getEffectiveProfile();
-  if (isStaffSimpleCommissionProfile(prof)) return ['commissions'];
+  if (isStaffSimpleCommissionProfile(prof)) return ['commissions', 'commissions_annual'];
   const t = getEffectivePerms().tabs || {};
   const list = [];
   if (t.overview) list.push('overview');
@@ -2846,17 +2855,17 @@ function switchTab(tab) {
     b.classList.toggle('text-[var(--muted-foreground)]', !active);
   });
   const gf = document.getElementById('global-filters');
-  if (gf) gf.classList.toggle('hidden', tab === 'schedule' || tab === 'dre' || tab === 'projection');
+  if (gf) gf.classList.toggle('hidden', tab === 'schedule' || tab === 'dre' || tab === 'projection' || tab === 'commissions_annual');
   const mWrap = document.getElementById('metric-toggle-wrap');
   if (mWrap) {
     const canToggleMetric = Boolean(getEffectivePerms().metrics?.showBruto && getEffectivePerms().metrics?.showLiquido);
-    mWrap.classList.toggle('md:flex', canToggleMetric && tab !== 'dre' && tab !== 'projection' && tab !== 'schedule');
+    mWrap.classList.toggle('md:flex', canToggleMetric && tab !== 'dre' && tab !== 'projection' && tab !== 'schedule' && tab !== 'commissions_annual');
   }
   renderActiveTab();
   if (tab === 'projection' && !PROJ_WD_DIRTY && typeof loadProjRemoteConfig === 'function') {
     loadProjRemoteConfig(true);
   }
-  if (tab === 'commissions' && typeof loadCommGoalsRemoteConfig === 'function') {
+  if ((tab === 'commissions' || tab === 'commissions_annual') && typeof loadCommGoalsRemoteConfig === 'function') {
     loadCommGoalsRemoteConfig(true);
   }
 }
@@ -3911,12 +3920,16 @@ async function loadCommGoalsRemoteConfig(reRenderIfCommissions = false) {
     loaded: true
   };
 
-  if (reRenderIfCommissions && state.tab === 'commissions' && (!wasLoaded || prevSnap !== nextSnap)) {
-    const activeKey = SESSION.isAdmin
-      ? 'maria'
-      : resolveCommissionGoalUserKey(getEffectiveProfile());
-    if (!COMM_GOALS_DIRTY[activeKey]) {
-      renderCommissions();
+  if (reRenderIfCommissions && (!wasLoaded || prevSnap !== nextSnap)) {
+    if (state.tab === 'commissions') {
+      const activeKey = SESSION.isAdmin
+        ? 'maria'
+        : resolveCommissionGoalUserKey(getEffectiveProfile());
+      if (!COMM_GOALS_DIRTY[activeKey]) {
+        renderCommissions();
+      }
+    } else if (state.tab === 'commissions_annual') {
+      renderCommissionsAnnual();
     }
   }
   return true;
@@ -4675,6 +4688,317 @@ function renderCommissions() {
         </div>
       </div>
     `}
+  `;
+}
+
+const COMM_ANNUAL_YEARS = [2026, 2027];
+
+function setCommAnnualYear(yr) {
+  const y = Number(yr);
+  state.commAnnualYear = COMM_ANNUAL_YEARS.includes(y) ? y : 2026;
+  renderCommissionsAnnual();
+}
+
+function evaluateAnnualCommissionGoalStatus({ year, month, totalBase, totalComm, eligibleCount, goalVal, nowDate }) {
+  const refDate = (nowDate instanceof Date && !isNaN(nowDate.getTime())) ? nowDate : new Date();
+  const curYm = refDate.getFullYear() * 100 + (refDate.getMonth() + 1);
+  const ymNum = Number(year) * 100 + Number(month);
+  const isFuture = ymNum > curYm;
+  const hasMovement = (Number(eligibleCount) > 0 && Number(totalBase) > 0);
+  const goalCents = Math.round((Number(goalVal) || 0) * 100);
+  const commCents = Math.round((Number(totalComm) || 0) * 100);
+
+  if (isFuture) {
+    return {
+      code: 'pending',
+      label: 'Pendente',
+      isFuture: true,
+      hasMovement,
+      badgeStyle: 'background:rgba(148,163,184,0.15); color:#475569; border:1px solid rgba(148,163,184,0.42);'
+    };
+  }
+  if (!hasMovement) {
+    return {
+      code: 'empty',
+      label: '—',
+      isFuture: false,
+      hasMovement: false,
+      badgeStyle: 'color:var(--muted-foreground);'
+    };
+  }
+  if (!(goalCents > 0)) {
+    return {
+      code: 'undefined',
+      label: 'Meta Não Definida',
+      isFuture: false,
+      hasMovement: true,
+      badgeStyle: 'background:rgba(124,58,237,0.10); color:#6D28D9; border:1px solid rgba(124,58,237,0.32);'
+    };
+  }
+  if (commCents >= goalCents) {
+    return {
+      code: 'met',
+      label: 'Meta Atingida',
+      isFuture: false,
+      hasMovement: true,
+      badgeStyle: 'background:rgba(102,205,170,0.24); color:#0f766e; border:1px solid rgba(102,205,170,0.68);'
+    };
+  }
+  return {
+    code: 'not_met',
+    label: 'Meta Não Atingida',
+    isFuture: false,
+    hasMovement: true,
+    badgeStyle: 'background:rgba(249,231,159,0.58); color:#856404; border:1px solid rgba(223,196,94,0.82);'
+  };
+}
+
+function computeAnnualCommissionRows(year, profile, nowDate) {
+  const y = Number(year) || 2026;
+  const yPrefix = String(y) + '-';
+  const commCfg = getEffectiveCommissionConfig(profile);
+  const staffKey = resolveCommissionGoalUserKey(profile);
+  const goalKey = 'clinica_comm_goal_' + staffKey;
+  const savedGoalStr = getEffectiveSavedCommGoalInput(staffKey, goalKey);
+  const goalVal = Math.round(parsePtBrMoneyInput(savedGoalStr) * 100) / 100;
+  const refDate = (nowDate instanceof Date && !isNaN(nowDate.getTime())) ? nowDate : new Date();
+  const curYm = refDate.getFullYear() * 100 + (refDate.getMonth() + 1);
+
+  const buckets = Array.from({ length: 12 }, () => []);
+  for (const r of ALL_RECORDS) {
+    if (!r || typeof r.date !== 'string' || !r.date.startsWith(yPrefix)) continue;
+    const mIdx = parseInt(r.date.slice(5, 7), 10) - 1;
+    if (mIdx >= 0 && mIdx < 12) buckets[mIdx].push(r);
+  }
+
+  let yearTotalBase = 0;
+  let yearTotalComm = 0;
+  let metCount = 0;
+  let notMetCount = 0;
+  let evaluatedCount = 0;
+  let pendingCount = 0;
+  let emptyCount = 0;
+  let undefinedCount = 0;
+
+  const months = [];
+  for (let m = 1; m <= 12; m++) {
+    const st = computeCommissionStats(buckets[m - 1], commCfg);
+    const status = evaluateAnnualCommissionGoalStatus({
+      year: y,
+      month: m,
+      totalBase: st.totalBase,
+      totalComm: st.totalComm,
+      eligibleCount: st.count,
+      goalVal,
+      nowDate: refDate
+    });
+    const isCurrentMonth = (y * 100 + m) === curYm;
+    yearTotalBase += st.totalBase;
+    yearTotalComm += st.totalComm;
+    if (status.code === 'met') { metCount++; evaluatedCount++; }
+    else if (status.code === 'not_met') { notMetCount++; evaluatedCount++; }
+    else if (status.code === 'pending') pendingCount++;
+    else if (status.code === 'empty') emptyCount++;
+    else if (status.code === 'undefined') undefinedCount++;
+
+    months.push({
+      year: y,
+      month: m,
+      label: `${MONTHS_FULL_PT[m - 1]}/${y}`,
+      shortLabel: `${MONTHS_FULL_PT[m - 1]}`,
+      isCurrentMonth,
+      totalBase: st.totalBase,
+      totalComm: st.totalComm,
+      eligibleCount: st.count,
+      goalVal,
+      status
+    });
+  }
+
+  return {
+    year: y,
+    staffKey,
+    commCfg,
+    goalVal,
+    months,
+    yearTotalBase: Math.round(yearTotalBase * 100) / 100,
+    yearTotalComm: Math.round(yearTotalComm * 100) / 100,
+    metCount,
+    notMetCount,
+    evaluatedCount,
+    pendingCount,
+    emptyCount,
+    undefinedCount
+  };
+}
+
+function renderCommissionsAnnual() {
+  const container = document.getElementById('commissions-annual-content');
+  if (!container) return;
+
+  const profile = getEffectiveProfile();
+  if (SESSION.isAdmin || !isStaffSimpleCommissionProfile(profile)) {
+    container.innerHTML = '';
+    return;
+  }
+
+  const year = COMM_ANNUAL_YEARS.includes(Number(state.commAnnualYear)) ? Number(state.commAnnualYear) : 2026;
+  state.commAnnualYear = year;
+  const rm = ROLE_META[profile.role] || ROLE_META.recepcao;
+  const data = computeAnnualCommissionRows(year, profile);
+
+  const yearBtnsHtml = COMM_ANNUAL_YEARS.map(y => {
+    const active = y === year;
+    return `
+      <button type="button" onclick="setCommAnnualYear(${y})"
+        class="rounded-lg px-3.5 py-1.5 font-semibold transition cursor-pointer ${active
+          ? 'bg-[var(--primary)] text-[var(--primary-foreground)] shadow-xs'
+          : 'border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:border-[var(--primary)] hover:text-[var(--foreground)]'}">
+        ${y}
+      </button>
+    `;
+  }).join('');
+
+  let goalCardMain = '';
+  let goalCardSub = '';
+  if (!(data.goalVal > 0)) {
+    goalCardMain = `<div class="kpi-number font-bold tracking-tight" style="color:#6D28D9;">Meta Não Definida</div>`;
+    goalCardSub = `
+      <div class="flex flex-wrap items-center justify-between gap-2 text-[var(--muted-foreground)]">
+        <span>Defina sua Comissão Desejada na aba Comissões</span>
+        <button type="button" onclick="switchTab('commissions')" class="text-[var(--link)] font-semibold hover:underline cursor-pointer">Definir meta</button>
+      </div>
+    `;
+  } else if (data.evaluatedCount === 0) {
+    goalCardMain = `<div class="kpi-number font-bold tracking-tight text-[var(--muted-foreground)]">Pendente</div>`;
+    goalCardSub = `<div class="text-[var(--muted-foreground)] tabular-nums">Comissão Desejada: <strong class="text-[var(--foreground)]">${fmtBRL(data.goalVal)}</strong> / mês</div>`;
+  } else {
+    goalCardMain = `<div class="kpi-number font-bold tracking-tight tabular-nums" style="color:#0f766e;">${data.metCount} de ${data.evaluatedCount} ${data.evaluatedCount === 1 ? 'mês' : 'meses'}</div>`;
+    goalCardSub = `<div class="text-[var(--muted-foreground)] tabular-nums">Comissão Desejada: <strong class="text-[var(--foreground)]">${fmtBRL(data.goalVal)}</strong> / mês</div>`;
+  }
+
+  const rowsHtml = data.months.map(m => {
+    const showMoney = m.status.hasMovement && !m.status.isFuture;
+    const vendasTxt = showMoney ? fmtBRL(m.totalBase) : '<span class="text-[var(--muted-foreground)]">—</span>';
+    const commTxt = showMoney ? fmtBRL(m.totalComm) : '<span class="text-[var(--muted-foreground)]">—</span>';
+    const goalTxt = data.goalVal > 0
+      ? fmtBRL(data.goalVal)
+      : '<span class="text-[var(--muted-foreground)]">Não definida</span>';
+
+    const statusBadgeHtml = m.status.code === 'empty'
+      ? `<span class="font-medium" style="${m.status.badgeStyle}" title="Sem movimentação elegível no mês">—</span>`
+      : `<span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold whitespace-nowrap" style="${m.status.badgeStyle}">${m.status.code === 'met' ? '✓ ' : ''}${escHtml(m.status.label)}</span>`;
+
+    const rowBg = m.isCurrentMonth ? 'style="background:rgba(124,58,237,0.045);"' : '';
+    return `
+      <tr class="hover:bg-[var(--background)]/60 transition" ${rowBg}>
+        <td class="py-2.5 px-4 whitespace-nowrap font-medium text-[var(--foreground)]">
+          <span>${escHtml(m.label)}</span>
+          ${m.isCurrentMonth ? `<span class="ml-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold" style="background:rgba(124,58,237,0.12); color:#6D28D9;">Atual</span>` : ''}
+        </td>
+        <td class="py-2.5 px-4 text-right tabular-nums text-[var(--foreground)]">${vendasTxt}</td>
+        <td class="py-2.5 px-4 text-right tabular-nums font-semibold" style="${showMoney ? 'color:#6D28D9;' : ''}">${commTxt}</td>
+        <td class="py-2.5 px-4 text-right tabular-nums text-[var(--muted-foreground)]">${goalTxt}</td>
+        <td class="py-2.5 px-4 text-center">${statusBadgeHtml}</td>
+      </tr>
+    `;
+  }).join('');
+
+  const footerStatusHtml = !(data.goalVal > 0)
+    ? `<span class="inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold" style="background:rgba(124,58,237,0.10); color:#6D28D9; border:1px solid rgba(124,58,237,0.32);">Meta Não Definida</span>`
+    : (data.evaluatedCount === 0
+      ? `<span class="inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold" style="background:rgba(148,163,184,0.15); color:#475569; border:1px solid rgba(148,163,184,0.42);">Pendente</span>`
+      : `<span class="font-semibold tabular-nums" style="color:#0f766e;">${data.metCount}/${data.evaluatedCount} atingida${data.metCount === 1 ? '' : 's'}</span>`);
+
+  container.innerHTML = `
+    <!-- Header Bar + Year Selector (2026 / 2027) -->
+    <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="space-y-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="kpi-title">Comissões Anual — ${escHtml(profile.name)}</h2>
+          <span class="${rm.badge} rounded-full px-2.5 py-0.5 font-medium">${rm.label}</span>
+          <span class="badge-planos rounded-full px-2.5 py-0.5 font-semibold tabular-nums">Comissão: ${fmtRate(data.commCfg.rate)}</span>
+        </div>
+        <p class="text-[var(--muted-foreground)]">
+          Acompanhamento mês a mês de <strong class="text-[var(--foreground)]">${year}</strong> comparado à sua Comissão Desejada salva
+        </p>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="font-medium text-[var(--muted-foreground)]">Ano:</span>
+        <div class="inline-flex items-center gap-1.5" role="group" aria-label="Selecionar ano">
+          ${yearBtnsHtml}
+        </div>
+      </div>
+    </div>
+
+    <!-- 3 Annual Summary Cards -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 flex flex-col justify-between gap-3 shadow-xs" style="border-top: 4px solid #66CDAA;">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="kpi-title">Total de Vendas (${year})</h3>
+          <span class="rounded-full px-2 py-0.5 font-medium" style="background:rgba(102,205,170,0.18); color:#0f766e; border:1px solid rgba(102,205,170,0.5);">Valor Bruto</span>
+        </div>
+        <div class="py-1">
+          <div class="kpi-number font-bold tracking-tight tabular-nums text-[var(--foreground)]">${fmtBRL(data.yearTotalBase)}</div>
+        </div>
+        <div class="text-[var(--muted-foreground)]">Acumulado das linhas azuis e brancas em ${year}</div>
+      </div>
+
+      <div class="rounded-xl border bg-[var(--card)] p-5 flex flex-col justify-between gap-3 shadow-xs" style="border-color: rgba(125,107,145,0.45); border-top: 4px solid #7C3AED;">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="kpi-title">Total de Comissão (${year})</h3>
+          <span class="badge-planos rounded-full px-2.5 py-0.5 font-semibold tabular-nums">${fmtRate(data.commCfg.rate)}</span>
+        </div>
+        <div class="py-1">
+          <div class="kpi-number font-bold tracking-tight tabular-nums" style="color:#6D28D9;">${fmtBRL(data.yearTotalComm)}</div>
+        </div>
+        <div class="text-[var(--muted-foreground)] tabular-nums">${fmtRate(data.commCfg.rate)} sobre ${fmtBRL(data.yearTotalBase)}</div>
+      </div>
+
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 flex flex-col justify-between gap-3 shadow-xs" style="border-top: 4px solid #DFC45E;">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="kpi-title">Metas Atingidas (${year})</h3>
+          <span class="badge-yellow rounded-full px-2 py-0.5 font-medium">Meta Mensal</span>
+        </div>
+        <div class="py-1">
+          ${goalCardMain}
+        </div>
+        ${goalCardSub}
+      </div>
+    </div>
+
+    <!-- Monthly Annual Table -->
+    <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] overflow-hidden shadow-xs">
+      <div class="px-4 py-3 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
+        <h3 class="kpi-title">Detalhamento Mensal — ${year}</h3>
+        <span class="text-[var(--muted-foreground)]">Base: Valor Pago + A Receber (linhas azuis e brancas)</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-[var(--border)] bg-[var(--background)]/75 text-[var(--muted-foreground)]">
+              <th class="py-2.5 px-4 font-semibold">Mês</th>
+              <th class="py-2.5 px-4 font-semibold text-right">Total de Vendas</th>
+              <th class="py-2.5 px-4 font-semibold text-right">Total de Comissão (${fmtRate(data.commCfg.rate)})</th>
+              <th class="py-2.5 px-4 font-semibold text-right">Comissão Desejada</th>
+              <th class="py-2.5 px-4 font-semibold text-center">Meta Atingida ou Não</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--border)]/60">
+            ${rowsHtml}
+          </tbody>
+          <tfoot>
+            <tr class="border-t-2 border-[var(--border)] bg-[var(--background)]/80 font-bold">
+              <td class="py-3 px-4 text-[var(--foreground)]">Total ${year}</td>
+              <td class="py-3 px-4 text-right tabular-nums text-[var(--foreground)]">${fmtBRL(data.yearTotalBase)}</td>
+              <td class="py-3 px-4 text-right tabular-nums" style="color:#6D28D9;">${fmtBRL(data.yearTotalComm)}</td>
+              <td class="py-3 px-4 text-right tabular-nums text-[var(--muted-foreground)]">${data.goalVal > 0 ? fmtBRL(data.goalVal) + ' / mês' : '—'}</td>
+              <td class="py-3 px-4 text-center">${footerStatusHtml}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
   `;
 }
 
@@ -8766,7 +9090,7 @@ function buildStandaloneHtmlString(authVaultStr) {
   const wipeIds = [
     'overview-period-info', 'kpi-grid', 'composition-bar', 'composition-legend', 'composition-total',
     'evo-chart-container', 'breakdown-dentist', 'breakdown-payment', 'breakdown-origin',
-    'commissions-content', 'compare-cards', 'compare-category-chart', 'compare-monthly-chart',
+    'commissions-content', 'commissions-annual-content', 'compare-cards', 'compare-category-chart', 'compare-monthly-chart',
     'compare-table-dentist', 'compare-table-origin', 'compare-window-desc',
     'dre-annual-grid', 'dre-monthly-cards', 'dre-matrix-wrap', 'dre-month-detail',
     'dre-upload-status', 'dre-cat-config-list', 'dre-year-filters',
@@ -10089,6 +10413,7 @@ async function copyWhatsAppSummary() {
 function renderActiveTab() {
   if (state.tab === 'overview') renderOverview();
   else if (state.tab === 'commissions') renderCommissions();
+  else if (state.tab === 'commissions_annual') renderCommissionsAnnual();
   else if (state.tab === 'compare') renderCompare();
   else if (state.tab === 'dre') renderDre();
   else if (state.tab === 'projection') renderProjection();
