@@ -3,10 +3,10 @@
   "pipeline": "codental_dre",
   "meta": {
     "file": "fluxo-de-caixa (11).xlsx",
-    "updatedAt": "2026-12-16T20:55:56.254Z",
+    "updatedAt": "2026-12-16T20:57:36.084Z",
     "minYm": "2024-01",
     "maxYm": "2026-11",
-    "totalRows": 30253,
+    "totalRows": 45379,
     "paidReceitas": 12783,
     "paidDespesas": 2264,
     "ignoredUnpaid": 74,
