@@ -2392,6 +2392,22 @@ function isConversaoRecord(r) {
   return Boolean(r && !isPlanosRecord(r) && isConversaoOrigin(r.origin) && (Number(r.vp) || 0) > 0);
 }
 
+function getRepassePaymentKind(payment) {
+  const p = normText(payment);
+  if (p === 'repasse') return 'repasse';
+  if (p === 'boleto') return 'boleto';
+  return null;
+}
+
+function isRepasseCartaoRecord(r) {
+  return Boolean(r && getRepassePaymentKind(r.payment) !== null);
+}
+
+function getRepasseCartaoValue(r) {
+  if (!isRepasseCartaoRecord(r)) return 0;
+  return parseExcelNumeric(r.vp);
+}
+
 function matchesDimensionalFilters(r, ignoreField = null) {
   if (ignoreField !== 'dentist' && state.dentists.size > 0 && !state.dentists.has(r.dentist)) return false;
   if (ignoreField !== 'payment' && state.payments.size > 0 && !state.payments.has(r.payment)) return false;
@@ -2399,7 +2415,7 @@ function matchesDimensionalFilters(r, ignoreField = null) {
   if (ignoreField !== 'closedBy' && state.closedBy.size > 0 && !state.closedBy.has(r.closedBy)) return false;
   if (ignoreField !== 'type') {
     if (state.typeFilter === 'blue' && r.color !== 'B') return false;
-    if (state.typeFilter === 'prev' && r.color !== 'W' && r.color !== 'Y') return false;
+    if (state.typeFilter === 'prev' && !isRepasseCartaoRecord(r)) return false;
     if (state.typeFilter === 'planos' && !isPlanosRecord(r)) return false;
     if (state.typeFilter === 'conversao' && !isConversaoRecord(r)) return false;
   }
@@ -2412,14 +2428,18 @@ function getFilteredRecords(customStart = state.dateStart, customEnd = state.dat
     if (customEnd && r.date > customEnd) return false;
     return matchesDimensionalFilters(r, ignoreField);
   });
-  // When "Conversão" filter is active, display strictly the paid values (vp) for Assim, Amil & SulAmérica
-  if (ignoreField !== 'type' && state.typeFilter === 'conversao') {
-    return filtered.map(r => ({
-      ...r,
-      bruto: r.vp,
-      vf: r.vp,
-      ar: 0
-    }));
+  // When "Conversão" or "Repasse do Cartão" filter is active, display strictly the paid values (Valor Pago / vp)
+  if (ignoreField !== 'type' && (state.typeFilter === 'conversao' || state.typeFilter === 'prev')) {
+    return filtered.map(r => {
+      const vpExact = parseExcelNumeric(r.vp);
+      return {
+        ...r,
+        vp: vpExact,
+        bruto: vpExact,
+        vf: vpExact,
+        ar: 0
+      };
+    });
   }
   return filtered;
 }
@@ -2432,37 +2452,50 @@ function computeStats(rows) {
   let bruto = 0, pago = 0, liq = 0, ar = 0;
   let novasVal = 0, novasCnt = 0, novasPago = 0, novasLiq = 0, novasAr = 0;
   let prevVal = 0, prevCnt = 0, prevLiq = 0;
+  let repasseCardVal = 0, repasseCardCnt = 0, repasseBoletoVal = 0, repasseBoletoCnt = 0;
   let yellowVal = 0, yellowCnt = 0;
   let whiteVal = 0, whiteCnt = 0;
   let planosVal = 0, planosCnt = 0;
   let liqTrackedRows = 0, feeBase = 0, feeLiq = 0;
 
   for (const r of rows) {
+    const vpExact = parseExcelNumeric(r.vp);
     bruto += r.bruto;
-    pago += r.vp;
+    pago += vpExact;
     liq += r.liq;
     ar += r.ar;
     if (r.hasLiq) {
       liqTrackedRows++;
-      if (r.vp > 0) { feeBase += r.vp; feeLiq += r.liq; }
+      if (vpExact > 0) { feeBase += vpExact; feeLiq += r.liq; }
     }
+
+    // Repasse do Cartão: exclusivamente Forma de Pagamento "repasse" ou "boleto", somando somente Valor Pago (vp)
+    const repKind = getRepassePaymentKind(r.payment);
+    if (repKind !== null) {
+      prevVal += vpExact;
+      prevCnt++;
+      prevLiq += r.liq;
+      if (repKind === 'repasse') { repasseCardVal += vpExact; repasseCardCnt++; }
+      else { repasseBoletoVal += vpExact; repasseBoletoCnt++; }
+    }
+
     if (isPlanosRecord(r)) {
       planosVal += r.bruto;
       planosCnt++;
     } else if (r.color === 'B') {
       novasVal += r.vf > 0 ? r.vf : r.bruto;
       novasCnt++;
-      novasPago += r.vp;
+      novasPago += vpExact;
       novasLiq += r.liq;
       novasAr += r.ar;
     } else {
-      prevVal += r.bruto;
-      prevCnt++;
-      prevLiq += r.liq;
       if (r.color === 'Y') { yellowVal += r.bruto; yellowCnt++; }
       else { whiteVal += r.bruto; whiteCnt++; }
     }
   }
+  prevVal = Math.round(prevVal * 100) / 100;
+  repasseCardVal = Math.round(repasseCardVal * 100) / 100;
+  repasseBoletoVal = Math.round(repasseBoletoVal * 100) / 100;
   const fees = Math.max(0, feeBase - feeLiq);
   const feePct = feeBase > 0 ? (fees / feeBase) * 100 : 0;
   const ticketNovas = novasCnt > 0 ? novasVal / novasCnt : 0;
@@ -2471,6 +2504,7 @@ function computeStats(rows) {
     bruto, pago, liq, ar,
     novasVal, novasCnt, novasPago, novasLiq, novasAr, ticketNovas,
     prevVal, prevCnt, prevLiq,
+    repasseCardVal, repasseCardCnt, repasseBoletoVal, repasseBoletoCnt,
     yellowVal, yellowCnt, whiteVal, whiteCnt,
     planosVal, planosCnt,
     hasRealLiq: liqTrackedRows > 0,
@@ -3119,17 +3153,15 @@ function renderCompositionCard() {
   const compRows = getFilteredRecords(mb.start, mb.end);
   const st = computeStats(compRows);
 
-  const totalComp = st.novasVal + st.yellowVal + st.whiteVal + st.planosVal || 1;
+  const totalComp = st.novasVal + st.prevVal + st.planosVal || 1;
   const pB = (st.novasVal / totalComp) * 100;
-  const pY = (st.yellowVal / totalComp) * 100;
-  const pW = (st.whiteVal / totalComp) * 100;
+  const pPrev = (st.prevVal / totalComp) * 100;
   const pP = (st.planosVal / totalComp) * 100;
 
   document.getElementById('composition-total').textContent = `${mb.label} • Total: ${fmtBRL(st.bruto)}`;
   document.getElementById('composition-bar').innerHTML = `
     ${pB > 0 ? `<div onclick="setTypeFilter(state.typeFilter==='blue'?'all':'blue')" style="width:${pB}%; background:#0ea5e9" class="h-full cursor-pointer hover:opacity-85 transition" title="Novas Vendas: ${fmtBRL(st.novasVal)}"></div>` : ''}
-    ${pY > 0 ? `<div onclick="setTypeFilter(state.typeFilter==='prev'?'all':'prev')" style="width:${pY}%; background:#F9E79F" class="h-full cursor-pointer hover:opacity-85 transition" title="Repasse do Cartão: ${fmtBRL(st.yellowVal)}"></div>` : ''}
-    ${pW > 0 ? `<div onclick="setTypeFilter(state.typeFilter==='prev'?'all':'prev')" style="width:${pW}%; background:#B8C0CC" class="h-full cursor-pointer hover:opacity-85 transition" title="Boleto / Outros: ${fmtBRL(st.whiteVal)}"></div>` : ''}
+    ${pPrev > 0 ? `<div onclick="setTypeFilter(state.typeFilter==='prev'?'all':'prev')" style="width:${pPrev}%; background:#F9E79F" class="h-full cursor-pointer hover:opacity-85 transition" title="Repasse do Cartão (Repasse + Boleto): ${fmtBRL(st.prevVal)}"></div>` : ''}
     ${pP > 0 ? `<div onclick="setTypeFilter(state.typeFilter==='planos'?'all':'planos')" style="width:${pP}%; background:#7C3AED" class="h-full cursor-pointer hover:opacity-85 transition" title="Planos (Convênios): ${fmtBRL(st.planosVal)}"></div>` : ''}
   `;
   const legendItems = [
@@ -3142,30 +3174,18 @@ function renderCompositionCard() {
         </div>
       </div>
       <span class="font-semibold tabular-nums whitespace-nowrap shrink-0 ml-2">${fmtBRL(st.novasVal)}</span>
-    </button>`
-  ];
-  if (!isBwb || st.yellowCnt > 0) {
-    legendItems.push(`<button onclick="setTypeFilter(state.typeFilter==='prev'?'all':'prev')" class="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--background)]/70 px-3 py-2 text-left hover:border-[var(--butter-border)] transition cursor-pointer">
+    </button>`,
+    `<button onclick="setTypeFilter(state.typeFilter==='prev'?'all':'prev')" class="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--background)]/70 px-3 py-2 text-left hover:border-[var(--butter-border)] transition cursor-pointer">
       <div class="flex items-center gap-2 min-w-0">
         <span class="h-2.5 w-2.5 rounded-full shrink-0 border" style="background:#F9E79F; border-color:#DFC45E;"></span>
         <div class="truncate">
           <div class="font-medium truncate">Repasse do Cartão</div>
-          <div class="text-[var(--muted-foreground)]">${st.yellowCnt} itens • ${fmtPct(pY)}</div>
+          <div class="text-[var(--muted-foreground)]">${st.prevCnt} itens (Repasse + Boleto) • ${fmtPct(pPrev)}</div>
         </div>
       </div>
-      <span class="font-semibold tabular-nums whitespace-nowrap shrink-0 ml-2">${fmtBRL(st.yellowVal)}</span>
-    </button>`);
-  }
-  legendItems.push(`<button onclick="setTypeFilter(state.typeFilter==='prev'?'all':'prev')" class="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--background)]/70 px-3 py-2 text-left hover:border-slate-400 transition cursor-pointer">
-    <div class="flex items-center gap-2 min-w-0">
-      <span class="h-2.5 w-2.5 rounded-full shrink-0" style="background:#B8C0CC;"></span>
-      <div class="truncate">
-        <div class="font-medium truncate">${isBwb ? 'Linhas Brancas' : 'Boleto / Outros'}</div>
-        <div class="text-[var(--muted-foreground)]">${st.whiteCnt} itens • ${fmtPct(pW)}</div>
-      </div>
-    </div>
-    <span class="font-semibold tabular-nums whitespace-nowrap shrink-0 ml-2">${fmtBRL(st.whiteVal)}</span>
-  </button>`);
+      <span class="font-semibold tabular-nums whitespace-nowrap shrink-0 ml-2">${fmtBRL(st.prevVal)}</span>
+    </button>`
+  ];
   if (!isBwb || st.planosCnt > 0) {
     legendItems.push(`<button onclick="setTypeFilter(state.typeFilter==='planos'?'all':'planos')" class="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--background)]/70 px-3 py-2 text-left hover:border-[var(--purple)] transition cursor-pointer">
       <div class="flex items-center gap-2 min-w-0">
@@ -3179,7 +3199,7 @@ function renderCompositionCard() {
     </button>`);
   }
   const legEl = document.getElementById('composition-legend');
-  legEl.className = `grid grid-cols-1 sm:grid-cols-2 ${legendItems.length >= 4 ? 'lg:grid-cols-4' : (legendItems.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-2')} gap-2.5`;
+  legEl.className = `grid grid-cols-1 sm:grid-cols-2 ${legendItems.length >= 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-2'} gap-2.5`;
   legEl.innerHTML = legendItems.join('');
 }
 
@@ -3304,7 +3324,7 @@ function renderOverview() {
         <div class="pt-2 border-t border-[var(--border)]/70 flex flex-wrap items-center justify-between gap-1 text-[var(--muted-foreground)] tabular-nums">
           ${isBwb
             ? `<span>Linhas brancas: <strong class="text-[var(--foreground)]">${st.whiteCnt} itens</strong></span><span>${fmtBRL(st.whiteVal)}</span>`
-            : `<span>Cartão: <strong class="text-[var(--foreground)]">${fmtBRLShort(st.yellowVal)}</strong></span><span>Boleto/Outros: <strong class="text-[var(--foreground)]">${fmtBRLShort(st.whiteVal)}</strong></span>`
+            : `<span>Repasse: <strong class="text-[var(--foreground)]">${fmtBRL(st.repasseCardVal)}</strong></span><span>Boleto: <strong class="text-[var(--foreground)]">${fmtBRL(st.repasseBoletoVal)}</strong></span>`
           }
         </div>
       </div>
@@ -3430,9 +3450,9 @@ function renderEvolutionChart(rows, monthBounds) {
     const o = map.get(k);
     o.bruto += r.bruto;
     o.liq += r.liq;
+    if (isRepasseCartaoRecord(r)) o.prev += getRepasseCartaoValue(r);
     if (isPlanosRecord(r)) o.planos += r.bruto;
     else if (r.color === 'B') o.novas += (r.vf > 0 ? r.vf : r.bruto);
-    else o.prev += r.bruto;
     o.cnt++;
   }
   const items = Array.from(map.values()).sort((a, b) => a.key.localeCompare(b.key));
@@ -3549,7 +3569,7 @@ function renderBreakdown(containerId, rows, field, setKey, showBlueSplit = true,
     o.liq += r.liq;
     o.pago += r.vp;
     if (r.color === 'B') { o.novas += (r.vf > 0 ? r.vf : r.bruto); o.novasCnt++; }
-    else o.prev += r.bruto;
+    if (isRepasseCartaoRecord(r)) o.prev += getRepasseCartaoValue(r);
     if (r.hasLiq && r.vp > 0) { o.feeBase += r.vp; o.feeLiq += r.liq; }
     o.cnt++;
   }
@@ -4574,8 +4594,8 @@ function renderCompareDimTable(containerId, years, byYear, field, metric) {
       o.bruto += r.bruto;
       o.pago += r.vp;
       o.liq += r.liq;
+      if (isRepasseCartaoRecord(r)) o.prevVal += getRepasseCartaoValue(r);
       if (r.color === 'B') o.novasVal += (r.vf > 0 ? r.vf : r.bruto);
-      else if (r.color !== 'P') o.prevVal += r.bruto;
     }
   }
   const lastYr = years[years.length - 1];
