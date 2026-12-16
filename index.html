@@ -552,6 +552,9 @@
         <button data-tab="dre" onclick="switchTab('dre')" class="tab-btn px-3 py-2.5 font-medium border-b-2 transition cursor-pointer flex items-center gap-1.5 border-transparent text-[var(--muted-foreground)]">
           <span>DRE</span>
         </button>
+        <button data-tab="projection" onclick="switchTab('projection')" class="tab-btn px-3 py-2.5 font-medium border-b-2 transition cursor-pointer flex items-center gap-1.5 border-transparent text-[var(--muted-foreground)]">
+          <span>Projeção</span>
+        </button>
         <button data-tab="records" onclick="switchTab('records')" class="tab-btn px-3 py-2.5 font-medium border-b-2 transition cursor-pointer border-transparent text-[var(--muted-foreground)]">
           Lançamentos
         </button>
@@ -980,6 +983,150 @@
       </div>
     </div>
 
+    <!-- ==================== TAB: PROJEÇÃO FINANCEIRA ==================== -->
+    <div id="view-projection" class="tab-view hidden space-y-5">
+      <!-- Toolbar -->
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2>Projeção Financeira — Metas de Vendas (0 a 0 e Lucro)</h2>
+          <p id="proj-meta-info" class="text-[var(--muted-foreground)]">Combine os valores a receber do Codental com a estrutura de custos da DRE para calcular exatamente quanto falta vender</p>
+        </div>
+        <div class="admin-only flex flex-wrap items-center gap-2 no-print">
+          <input id="proj-xlsx-input" type="file" accept=".xlsx" class="hidden" onchange="handleProjFileSelect(this.files[0])">
+          <button type="button" onclick="document.getElementById('proj-xlsx-input').click()" class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--primary)]/50 bg-[var(--background)] px-3 py-1.5 font-semibold text-[var(--foreground)] hover:border-[var(--primary)] transition cursor-pointer">
+            <svg class="h-4 w-4 text-[var(--primary)] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"></path>
+            </svg>
+            <span>Importar Fluxo Futuro (.xlsx)</span>
+          </button>
+          <button id="btn-proj-publish" type="button" onclick="quickPublishFromProj()" class="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] px-3 py-1.5 font-semibold hover:opacity-90 transition cursor-pointer shadow-sm">
+            <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z"></path>
+            </svg>
+            <span id="btn-proj-publish-label">Publicar no GitHub</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Status Banner -->
+      <div id="proj-upload-status" class="hidden rounded-xl border border-[var(--border)] bg-[var(--card)] p-3.5 space-y-1.5"></div>
+
+      <!-- Dropzone shown when no future cashflow file has been imported yet -->
+      <div id="proj-no-file-banner" class="hidden rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 text-center space-y-3">
+        <div class="space-y-1 max-w-xl mx-auto">
+          <h3>Importe o Fluxo de Caixa Futuro do Codental (.xlsx)</h3>
+          <p id="proj-empty-desc" class="text-[var(--muted-foreground)]">
+            Envie a planilha exportada do Codental com os lançamentos <strong>Pagos, Aguardando (Cartão) e Não Pagos (Boletos)</strong> dos próximos meses. Os dados são criptografados em <strong>AES-256</strong> e publicados automaticamente.
+          </p>
+        </div>
+        <div id="proj-dropzone" class="admin-only mx-auto max-w-lg rounded-xl border-2 border-dashed border-[var(--border)] bg-[var(--background)]/70 p-5 hover:border-[var(--primary)] transition cursor-pointer"
+          onclick="document.getElementById('proj-xlsx-input').click()"
+          ondragover="event.preventDefault(); this.classList.add('border-[var(--primary)]');"
+          ondragleave="this.classList.remove('border-[var(--primary)]');"
+          ondrop="event.preventDefault(); this.classList.remove('border-[var(--primary)]'); if(event.dataTransfer.files[0]) handleProjFileSelect(event.dataTransfer.files[0]);">
+          <div class="font-semibold text-[var(--foreground)]">Clique ou arraste o arquivo <span class="text-[var(--primary)]">fluxo-de-caixa.xlsx</span> (futuros) aqui</div>
+          <p class="text-[var(--muted-foreground)] mt-1">Lê automaticamente repasses de cartão, boletos a vencer e despesas já lançadas</p>
+        </div>
+      </div>
+
+      <!-- Main Projection Content -->
+      <div id="proj-content" class="space-y-5">
+        <!-- Controls Bar: Month + Profit Target + Mode -->
+        <section class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <label for="proj-month-select" class="font-semibold text-[var(--foreground)]">Mês analisado:</label>
+              <select id="proj-month-select" onchange="selectProjMonth(this.value)" class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-1.5 font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] cursor-pointer"></select>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="font-semibold text-[var(--muted-foreground)] mr-1">Meta de lucro:</span>
+              <div id="proj-margin-presets" class="flex flex-wrap items-center gap-1"></div>
+              <div class="inline-flex items-center gap-1 ml-1">
+                <input id="proj-target-margin" type="number" min="1" max="50" step="1" value="20" onchange="onProjMarginInput(this.value)" class="w-16 rounded-lg border border-[var(--border)] bg-[var(--background)] px-2 py-1 text-center font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]">
+                <span class="font-semibold text-[var(--muted-foreground)]">%</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border)]/70">
+            <div class="inline-flex rounded-lg border border-[var(--border)] bg-[var(--background)] p-0.5">
+              <button id="proj-mode-accounting" type="button" onclick="setProjCalcMode('accounting')" class="rounded-md px-3 py-1 font-semibold transition cursor-pointer bg-[var(--primary)] text-[var(--primary-foreground)]">Visão Contábil Completa</button>
+              <button id="proj-mode-cash" type="button" onclick="setProjCalcMode('cash')" class="rounded-md px-3 py-1 font-medium transition cursor-pointer text-[var(--muted-foreground)]">Visão Caixa do Mês</button>
+            </div>
+            <p id="proj-mode-explain" class="text-[var(--muted-foreground)] flex-1 min-w-[240px]"></p>
+          </div>
+        </section>
+
+        <!-- 3 Hero Cards: Entradas Garantidas | Meta 0 a 0 | Meta X% Lucro -->
+        <div id="proj-hero-cards" class="grid grid-cols-1 lg:grid-cols-3 gap-4"></div>
+
+        <!-- Visual Progress Bar -->
+        <section id="proj-progress-card" class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-2.5"></section>
+
+        <!-- Premissas & Ajustes do Mês (Editable by Admin, Auto-filled from DRE) -->
+        <section id="proj-assumptions-card" class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 id="proj-assumptions-title">Premissas e Ajustes do Mês</h3>
+              <p id="proj-assumptions-subtitle" class="text-[var(--muted-foreground)]">Preenchido automaticamente com a média real da sua DRE — edite somente se quiser simular ou incluir extras do mês</p>
+            </div>
+            <div class="admin-only flex flex-wrap items-center gap-2 no-print">
+              <button type="button" onclick="resetProjMonthOverrides()" class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 font-medium hover:border-[var(--primary)] cursor-pointer">Usar média da DRE</button>
+              <button type="button" onclick="saveProjAdjustments(true)" class="rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] px-3 py-1.5 font-semibold hover:opacity-90 cursor-pointer">Salvar ajustes</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div class="rounded-lg border border-[var(--border)] bg-[var(--background)]/60 p-3 space-y-1">
+              <label for="proj-inp-fixed" class="block font-semibold text-[var(--foreground)]">Custos Fixos (Custo Open Doors) — R$</label>
+              <input id="proj-inp-fixed" type="number" step="100" min="0" oninput="onProjLiveInput()" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 font-semibold tabular-nums text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]">
+              <p id="proj-hint-fixed" class="text-[var(--muted-foreground)]"></p>
+            </div>
+
+            <div class="rounded-lg border border-[var(--border)] bg-[var(--background)]/60 p-3 space-y-1">
+              <label for="proj-inp-extra-exp" class="block font-semibold text-[var(--foreground)]">Despesas Extras do Mês (13º, férias, etc.) — R$</label>
+              <input id="proj-inp-extra-exp" type="number" step="100" min="0" oninput="onProjLiveInput()" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 font-semibold tabular-nums text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]">
+              <p id="proj-hint-extra-exp" class="text-[var(--muted-foreground)]">Opcional: adicione gastos pontuais previstos neste mês</p>
+            </div>
+
+            <div class="rounded-lg border border-[var(--border)] bg-[var(--background)]/60 p-3 space-y-1">
+              <label for="proj-inp-planos" class="block font-semibold text-[var(--foreground)]">Previsão de Convênios (Planos) — R$</label>
+              <input id="proj-inp-planos" type="number" step="100" min="0" oninput="onProjLiveInput()" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 font-semibold tabular-nums text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]">
+              <p class="text-[var(--muted-foreground)]">Opcional: repasse previsto de planos ainda não lançado</p>
+            </div>
+
+            <div class="rounded-lg border border-[var(--border)] bg-[var(--background)]/60 p-3 space-y-1">
+              <label for="proj-inp-var-pct" class="block font-semibold text-[var(--foreground)]">Custos Variáveis + Deduções (%)</label>
+              <input id="proj-inp-var-pct" type="number" step="0.1" min="0" max="85" oninput="onProjLiveInput()" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 font-semibold tabular-nums text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]">
+              <p id="proj-hint-var-pct" class="text-[var(--muted-foreground)]"></p>
+            </div>
+
+            <div class="rounded-lg border border-[var(--border)] bg-[var(--background)]/60 p-3 space-y-1">
+              <label for="proj-inp-boleto-risk" class="block font-semibold text-[var(--foreground)]">Margem de Segurança em Boletos (%)</label>
+              <input id="proj-inp-boleto-risk" type="number" step="1" min="0" max="100" oninput="onProjLiveInput()" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 font-semibold tabular-nums text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]">
+              <p class="text-[var(--muted-foreground)]">Ex.: 10% desconta possível atraso nos boletos em aberto</p>
+            </div>
+
+            <div class="rounded-lg border border-[var(--border)] bg-[var(--background)]/60 p-3 space-y-1">
+              <label for="proj-inp-workdays" class="block font-semibold text-[var(--foreground)]">Dias Úteis Restantes no Mês</label>
+              <input id="proj-inp-workdays" type="number" step="1" min="1" max="31" oninput="onProjLiveInput()" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 font-semibold tabular-nums text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]">
+              <p id="proj-hint-workdays" class="text-[var(--muted-foreground)]">Usado para calcular a meta de vendas por dia útil</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tabela de Projeção dos Próximos Meses -->
+        <section class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
+          <div>
+            <h3>Projeção dos Próximos Meses (A Receber vs. Metas de Vendas)</h3>
+            <p class="text-[var(--muted-foreground)]">Clique em qualquer mês da tabela para carregar o detalhamento dele nos cartões acima</p>
+          </div>
+          <div id="proj-future-table-wrap" class="dre-matrix-wrap"></div>
+        </section>
+      </div>
+    </div>
+
     <!-- ==================== TAB 4: LANÇAMENTOS (TABELA) ==================== -->
     <div id="view-records" class="tab-view hidden space-y-4">
       <!-- Table Toolbar -->
@@ -1359,6 +1506,7 @@
                   <label class="flex items-center gap-2 cursor-pointer select-none"><input id="perm-tab-commissions" type="checkbox" class="accent-[var(--primary)]"><span>Comissões</span></label>
                   <label class="flex items-center gap-2 cursor-pointer select-none"><input id="perm-tab-compare" type="checkbox" class="accent-[var(--primary)]"><span>Comparativo</span></label>
                   <label class="flex items-center gap-2 cursor-pointer select-none"><input id="perm-tab-dre" type="checkbox" class="accent-[var(--primary)]"><span>DRE (Resultado)</span></label>
+                  <label class="flex items-center gap-2 cursor-pointer select-none"><input id="perm-tab-projection" type="checkbox" class="accent-[var(--primary)]"><span>Projeção Financeira</span></label>
                   <label class="flex items-center gap-2 cursor-pointer select-none"><input id="perm-tab-records" type="checkbox" class="accent-[var(--primary)]"><span>Lançamentos (Tabela)</span></label>
                   <label class="flex items-center gap-2 cursor-pointer select-none"><input id="perm-tab-schedule" type="checkbox" class="accent-[var(--primary)]"><span>Agendamentos</span></label>
                 </div>
@@ -1651,28 +1799,28 @@ function fmtRate(v) {
 function makeDefaultPermissions(role) {
   if (role === 'admin') {
     return {
-      tabs: { overview: true, commissions: true, compare: true, dre: true, records: true, schedule: true },
+      tabs: { overview: true, commissions: true, compare: true, dre: true, projection: true, records: true, schedule: true },
       sections: { kpis: true, composition: true, evolution: true, byDentist: true, byPayment: true, byOrigin: true, byClosedBy: true },
       metrics: { showBruto: true, showLiquido: true, showPatientNames: true, allowCsv: true, allowShareSummary: true }
     };
   }
   if (role === 'dentista') {
     return {
-      tabs: { overview: true, commissions: true, compare: true, dre: false, records: true, schedule: false },
+      tabs: { overview: true, commissions: true, compare: true, dre: false, projection: false, records: true, schedule: false },
       sections: { kpis: true, composition: true, evolution: true, byDentist: false, byPayment: true, byOrigin: true, byClosedBy: false },
       metrics: { showBruto: true, showLiquido: false, showPatientNames: true, allowCsv: false, allowShareSummary: false }
     };
   }
   if (role === 'recepcao') {
     return {
-      tabs: { overview: true, commissions: true, compare: false, dre: false, records: true, schedule: false },
+      tabs: { overview: true, commissions: true, compare: false, dre: false, projection: false, records: true, schedule: false },
       sections: { kpis: true, composition: true, evolution: true, byDentist: false, byPayment: true, byOrigin: false, byClosedBy: true },
       metrics: { showBruto: true, showLiquido: false, showPatientNames: true, allowCsv: false, allowShareSummary: false }
     };
   }
   // asb
   return {
-    tabs: { overview: true, commissions: true, compare: false, dre: false, records: true, schedule: false },
+    tabs: { overview: true, commissions: true, compare: false, dre: false, projection: false, records: true, schedule: false },
     sections: { kpis: true, composition: false, evolution: true, byDentist: false, byPayment: false, byOrigin: false, byClosedBy: false },
     metrics: { showBruto: true, showLiquido: false, showPatientNames: true, allowCsv: false, allowShareSummary: false }
   };
@@ -1708,6 +1856,7 @@ let ALL_RECORDS = [];
 let LEGACY_SUMMARY = {};
 let META = {};
 let DRE_DATA = null;
+let PROJ_DATA = null;
 
 // Multi-user & Admin Session State
 let ADMIN_USERNAME = 'admin';
@@ -1903,7 +2052,10 @@ const state = {
   dreExpandOd: true,
   dreSelectedYm: null,
   dreAnnualCompact: false,
-  dreCatConfigOpen: false
+  dreCatConfigOpen: false,
+  projYm: '',
+  projTargetMargin: 20,
+  projCalcMode: 'accounting' // 'accounting' | 'cash'
 };
 
 // ============================================================
@@ -2476,13 +2628,14 @@ function onCompositionPeriodChange(val) {
 }
 
 function getAllowedTabs() {
-  if (SESSION.isAdmin) return ['overview', 'commissions', 'compare', 'dre', 'records', 'schedule'];
+  if (SESSION.isAdmin) return ['overview', 'commissions', 'compare', 'dre', 'projection', 'records', 'schedule'];
   const t = getEffectivePerms().tabs || {};
   const list = [];
   if (t.overview) list.push('overview');
   if (t.commissions) list.push('commissions');
   if (t.compare) list.push('compare');
   if (t.dre) list.push('dre');
+  if (t.projection) list.push('projection');
   if (t.records) list.push('records');
   if (t.schedule) list.push('schedule');
   return list.length ? list : ['overview'];
@@ -2504,11 +2657,11 @@ function switchTab(tab) {
     b.classList.toggle('text-[var(--muted-foreground)]', !active);
   });
   const gf = document.getElementById('global-filters');
-  if (gf) gf.classList.toggle('hidden', tab === 'schedule' || tab === 'dre');
+  if (gf) gf.classList.toggle('hidden', tab === 'schedule' || tab === 'dre' || tab === 'projection');
   const mWrap = document.getElementById('metric-toggle-wrap');
   if (mWrap) {
     const canToggleMetric = Boolean(getEffectivePerms().metrics?.showBruto && getEffectivePerms().metrics?.showLiquido);
-    mWrap.classList.toggle('md:flex', canToggleMetric && tab !== 'dre' && tab !== 'schedule');
+    mWrap.classList.toggle('md:flex', canToggleMetric && tab !== 'dre' && tab !== 'projection' && tab !== 'schedule');
   }
   renderActiveTab();
 }
@@ -2639,8 +2792,8 @@ function applySessionVisibility() {
   const canToggleMetric = Boolean(perms.metrics?.showBruto && perms.metrics?.showLiquido);
   const mWrap = document.getElementById('metric-toggle-wrap');
   const mWrapSm = document.getElementById('metric-toggle-sm-wrap');
-  if (mWrap) mWrap.classList.toggle('md:flex', canToggleMetric && state.tab !== 'dre' && state.tab !== 'schedule');
-  if (mWrapSm) mWrapSm.classList.toggle('hidden', !canToggleMetric || state.tab === 'dre' || state.tab === 'schedule');
+  if (mWrap) mWrap.classList.toggle('md:flex', canToggleMetric && state.tab !== 'dre' && state.tab !== 'projection' && state.tab !== 'schedule');
+  if (mWrapSm) mWrapSm.classList.toggle('hidden', !canToggleMetric || state.tab === 'dre' || state.tab === 'projection' || state.tab === 'schedule');
   if (!perms.metrics?.showLiquido && state.metricMode === 'liquido') state.metricMode = 'bruto';
   if (!perms.metrics?.showBruto && perms.metrics?.showLiquido && state.metricMode === 'bruto') state.metricMode = 'liquido';
   if (!perms.metrics?.showLiquido && state.evoMode === 'bruto_liq') state.evoMode = 'type';
@@ -5311,6 +5464,843 @@ async function quickPublishFromDre() {
 }
 
 // ============================================================
+// 10C. PROJEÇÃO FINANCEIRA — FLUXO FUTURO CODENTAL + METAS 0 A 0 E LUCRO
+// ============================================================
+function getDreBaselineForProjection() {
+  if (DRE_DATA && DRE_DATA.monthly && Object.keys(DRE_DATA.monthly).length > 0) {
+    const years = (DRE_DATA.meta?.years || Object.keys(DRE_DATA.monthly).map(y => y.slice(0, 4))).slice().sort();
+    const latestYr = years[years.length - 1];
+    const ySt = computeDreYearStats(latestYr);
+    if (ySt.hasData && ySt.monthsWithData > 0 && ySt.recBruto > 0) {
+      const avgOpenDoors = Math.round((ySt.odCost / ySt.monthsWithData) * 100) / 100;
+      const avgTotalDesp = Math.round(((ySt.dedTaxes + ySt.varCost + ySt.odCost) / ySt.monthsWithData) * 100) / 100;
+      const varAndDedPct = Math.round((((ySt.dedTotal + ySt.varCost) / ySt.recBruto) * 100) * 10) / 10;
+      const dedPct = Math.round(((ySt.dedTotal / ySt.recBruto) * 100) * 10) / 10;
+      const varPct = Math.round(((ySt.varCost / ySt.recBruto) * 100) * 10) / 10;
+      return {
+        hasDre: true,
+        year: latestYr,
+        months: ySt.monthsWithData,
+        avgOpenDoors,
+        avgTotalDesp,
+        varAndDedPct: Math.min(85, Math.max(5, varAndDedPct)),
+        dedPct,
+        varPct,
+        sourceLabel: `média real da DRE ${latestYr} (${ySt.monthsWithData} meses)`
+      };
+    }
+  }
+  return {
+    hasDre: false,
+    year: '',
+    months: 0,
+    avgOpenDoors: 25000,
+    avgTotalDesp: 68000,
+    varAndDedPct: 61.0,
+    dedPct: 11.5,
+    varPct: 49.5,
+    sourceLabel: 'estimativa padrão (importe a DRE para usar sua média real)'
+  };
+}
+
+function countProjWorkdays(ym) {
+  if (!ym || ym.length < 7) return 22;
+  const yr = parseInt(ym.slice(0, 4), 10);
+  const mo = parseInt(ym.slice(5, 7), 10) - 1;
+  const now = new Date();
+  const todayYr = now.getFullYear();
+  const todayMo = now.getMonth();
+  const todayDay = now.getDate();
+
+  const lastDay = new Date(yr, mo + 1, 0).getDate();
+  let startDay = 1;
+  if (yr === todayYr && mo === todayMo) {
+    startDay = todayDay;
+  } else if (yr < todayYr || (yr === todayYr && mo < todayMo)) {
+    return 1;
+  }
+
+  let count = 0;
+  for (let d = startDay; d <= lastDay; d++) {
+    const dow = new Date(yr, mo, d).getDay();
+    if (dow >= 1 && dow <= 5) count++;
+  }
+  return Math.max(1, count);
+}
+
+function getProjDefaultMonthList() {
+  const set = new Set();
+  if (PROJ_DATA && PROJ_DATA.monthly) {
+    Object.keys(PROJ_DATA.monthly).forEach(ym => set.add(ym));
+  }
+  // Ensure at least current month + next 12 months are always selectable
+  const now = new Date();
+  for (let i = 0; i <= 12; i++) {
+    const dt = new Date(now.getFullYear(), now.getMonth() + i, 1);
+    set.add(`${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`);
+  }
+  return Array.from(set).sort();
+}
+
+function getCurrentYmBR() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
+
+async function parseProjectionXlsxFile(file) {
+  const buf = await file.arrayBuffer();
+  const zip = await readZipEntries(buf);
+  const parser = new DOMParser();
+
+  const ss = [];
+  const ssXml = await zip.getText('xl/sharedStrings.xml');
+  if (ssXml) {
+    const doc = parser.parseFromString(ssXml, 'application/xml');
+    const sis = doc.getElementsByTagName('si');
+    for (let i = 0; i < sis.length; i++) {
+      const ts = sis[i].getElementsByTagName('t');
+      let txt = '';
+      for (let j = 0; j < ts.length; j++) txt += ts[j].textContent || '';
+      ss.push(txt);
+    }
+  }
+
+  let sheetPath = 'xl/worksheets/sheet1.xml';
+  if (!zip.entries[sheetPath]) {
+    const firstSheet = Object.keys(zip.entries).find(k => /^xl\/worksheets\/sheet\d+\.xml$/i.test(k));
+    if (!firstSheet) throw new Error('Nenhuma aba encontrada no arquivo .xlsx.');
+    sheetPath = firstSheet;
+  }
+
+  const sheetXml = await zip.getText(sheetPath);
+  if (!sheetXml) throw new Error('Não foi possível ler a planilha de Fluxo de Caixa.');
+  const sdoc = parser.parseFromString(sheetXml, 'application/xml');
+  const rowNodes = sdoc.getElementsByTagName('row');
+  if (!rowNodes.length) throw new Error('A planilha enviada está vazia.');
+
+  const getCellText = (cNode) => {
+    const tAttr = cNode.getAttribute('t');
+    if (tAttr === 'inlineStr') {
+      const ts = cNode.getElementsByTagName('t');
+      let out = '';
+      for (let k = 0; k < ts.length; k++) out += ts[k].textContent || '';
+      return out;
+    }
+    const vEl = cNode.getElementsByTagName('v')[0];
+    if (!vEl) return '';
+    const raw = vEl.textContent || '';
+    if (tAttr === 's') return ss[parseInt(raw, 10)] ?? '';
+    return raw;
+  };
+
+  const colMap = {
+    tipo: 'A', nome: 'B', desc: 'D', categoria: 'E',
+    dtVenc: 'G', dtPag: 'H', valor: 'I', valorLiq: 'J', pago: 'K'
+  };
+
+  const firstCells = rowNodes[0].getElementsByTagName('c');
+  let matchedHeaders = 0;
+  for (let i = 0; i < firstCells.length; i++) {
+    const ref = firstCells[i].getAttribute('r') || '';
+    const col = ref.replace(/\d+/g, '');
+    const h = normText(getCellText(firstCells[i]));
+    if (!h) continue;
+    if (h === 'tipo') { colMap.tipo = col; matchedHeaders++; }
+    else if (h === 'nome' || h === 'paciente') { colMap.nome = col; matchedHeaders++; }
+    else if (h === 'descricao') { colMap.desc = col; }
+    else if (h === 'categoria') { colMap.categoria = col; matchedHeaders++; }
+    else if (h === 'data de vencimento' || h === 'vencimento') { colMap.dtVenc = col; matchedHeaders++; }
+    else if (h === 'data de pagamento' || h === 'data pagamento') { colMap.dtPag = col; matchedHeaders++; }
+    else if (h === 'valor') { colMap.valor = col; matchedHeaders++; }
+    else if (h === 'valor liquido' || h === 'liquido') { colMap.valorLiq = col; matchedHeaders++; }
+    else if (h === 'pago?' || h === 'pago') { colMap.pago = col; matchedHeaders++; }
+  }
+
+  const startRowIdx = matchedHeaders >= 3 ? 1 : 0;
+  const dedSet = getDreDeductionSet();
+  const odSet = getDreOpenDoorsSet();
+  const monthly = {};
+  let totalRows = 0;
+  let recRows = 0;
+  let despRows = 0;
+
+  const ensureM = (ym) => {
+    if (!monthly[ym]) {
+      monthly[ym] = {
+        recPaid: 0,
+        recCardWait: 0,
+        recBoletoOpen: 0,
+        despPaid: 0,
+        despUnpaid: 0,
+        despOd: 0,
+        despVar: 0,
+        despDed: 0
+      };
+    }
+    return monthly[ym];
+  };
+
+  for (let r = startRowIdx; r < rowNodes.length; r++) {
+    const cNodes = rowNodes[r].getElementsByTagName('c');
+    const row = {};
+    for (let j = 0; j < cNodes.length; j++) {
+      const ref = cNodes[j].getAttribute('r') || '';
+      const col = ref.replace(/\d+/g, '');
+      row[col] = getCellText(cNodes[j]);
+    }
+    const tipo = normText(row[colMap.tipo]);
+    if (tipo !== 'receita' && tipo !== 'despesa') continue;
+    totalRows++;
+
+    const pagoNorm = normText(row[colMap.pago]);
+    const isPaid = (pagoNorm === 'pago' || pagoNorm === 'sim' || pagoNorm === 's');
+    const isWaitingCard = pagoNorm.includes('aguard');
+
+    const ym = isPaid
+      ? (parseDreDateToYm(row[colMap.dtPag]) || parseDreDateToYm(row[colMap.dtVenc]))
+      : (parseDreDateToYm(row[colMap.dtVenc]) || parseDreDateToYm(row[colMap.dtPag]));
+    if (!ym) continue;
+
+    const bucket = ensureM(ym);
+    if (tipo === 'receita') {
+      const vBruto = parseDreNumber(row[colMap.valor]);
+      const vLiq = parseDreNumber(row[colMap.valorLiq]);
+      const amount = vLiq !== 0 ? vLiq : vBruto;
+      if (amount <= 0) continue;
+      if (isPaid) bucket.recPaid += amount;
+      else if (isWaitingCard) bucket.recCardWait += amount;
+      else bucket.recBoletoOpen += amount;
+      recRows++;
+    } else {
+      const amount = Math.abs(parseDreNumber(row[colMap.valor]));
+      if (amount <= 0) continue;
+      if (isPaid) bucket.despPaid += amount;
+      else bucket.despUnpaid += amount;
+      const expLabel = [row[colMap.nome], row[colMap.desc]].filter(Boolean).join(' ');
+      const cat = classifyDreExpenseCategory(row[colMap.categoria], expLabel);
+      const nc = normText(cat);
+      if (dedSet.has(nc)) bucket.despDed += amount;
+      else if (odSet.has(nc)) bucket.despOd += amount;
+      else bucket.despVar += amount;
+      despRows++;
+    }
+  }
+
+  const yms = Object.keys(monthly).sort();
+  if (!yms.length) {
+    throw new Error('Nenhum lançamento futuro de Receita ou Despesa foi encontrado na planilha.');
+  }
+  for (const ym of yms) {
+    const b = monthly[ym];
+    for (const k of Object.keys(b)) {
+      b[k] = Math.round(b[k] * 100) / 100;
+    }
+  }
+
+  return {
+    v: 1,
+    meta: {
+      file: file.name || 'fluxo-de-caixa.xlsx',
+      updatedAt: new Date().toISOString(),
+      minYm: yms[0],
+      maxYm: yms[yms.length - 1],
+      totalRows,
+      recRows,
+      despRows
+    },
+    monthly,
+    config: PROJ_DATA?.config ? { ...PROJ_DATA.config } : { targetMarginPct: 20, boletoRiskPct: 0, calcMode: 'accounting' },
+    overrides: PROJ_DATA?.overrides ? JSON.parse(JSON.stringify(PROJ_DATA.overrides)) : {}
+  };
+}
+
+function getProjEffectiveInputs(ym, liveOverride = null) {
+  const baseline = getDreBaselineForProjection();
+  const m = PROJ_DATA?.monthly?.[ym] || {
+    recPaid: 0, recCardWait: 0, recBoletoOpen: 0,
+    despPaid: 0, despUnpaid: 0, despOd: 0, despVar: 0, despDed: 0
+  };
+  const savedOv = PROJ_DATA?.overrides?.[ym] || {};
+  const cfg = PROJ_DATA?.config || {};
+
+  const defaultFixed = Math.round(Math.max(baseline.avgOpenDoors, m.despOd || 0) * 100) / 100;
+  const defaultWorkdays = countProjWorkdays(ym);
+
+  const pickNum = (liveVal, savedVal, fallback) => {
+    if (liveVal !== undefined && liveVal !== null && liveVal !== '' && isFinite(Number(liveVal))) return Number(liveVal);
+    if (savedVal !== undefined && savedVal !== null && isFinite(Number(savedVal))) return Number(savedVal);
+    return fallback;
+  };
+
+  return {
+    baseline,
+    m,
+    fixedCost: Math.max(0, pickNum(liveOverride?.fixedCost, savedOv.fixedCost, defaultFixed)),
+    extraExpenses: Math.max(0, pickNum(liveOverride?.extraExpenses, savedOv.extraExpenses, 0)),
+    extraPlanos: Math.max(0, pickNum(liveOverride?.extraPlanos, savedOv.extraPlanos, 0)),
+    varAndDedPct: Math.min(85, Math.max(0, pickNum(liveOverride?.varAndDedPct, savedOv.varAndDedPct ?? cfg.varAndDedPct, baseline.varAndDedPct))),
+    boletoRiskPct: Math.min(100, Math.max(0, pickNum(liveOverride?.boletoRiskPct, savedOv.boletoRiskPct ?? cfg.boletoRiskPct, 0))),
+    workdays: Math.max(1, Math.round(pickNum(liveOverride?.workdays, savedOv.workdays, defaultWorkdays))),
+    targetMarginPct: Math.min(50, Math.max(1, Number(state.projTargetMargin) || cfg.targetMarginPct || 20)),
+    calcMode: state.projCalcMode || cfg.calcMode || 'accounting',
+    defaultFixed,
+    defaultWorkdays
+  };
+}
+
+function computeProjectionMonth(ym, liveOverride = null) {
+  const inp = getProjEffectiveInputs(ym, liveOverride);
+  const { m, baseline, fixedCost, extraExpenses, extraPlanos, varAndDedPct, boletoRiskPct, workdays, targetMarginPct, calcMode } = inp;
+
+  const recBoletoEff = m.recBoletoOpen * (1 - boletoRiskPct / 100);
+  const totalExpectedIn = m.recPaid + m.recCardWait + recBoletoEff + extraPlanos;
+  const despLaunched = (m.despPaid || 0) + (m.despUnpaid || 0);
+
+  let target0a0 = 0;
+  let targetProfitRev = null;
+  let targetProfitBRL = null;
+  let marginAchievable = true;
+  let totalOutBase = 0;
+  const mRate = targetMarginPct / 100;
+
+  if (calcMode === 'cash') {
+    const baseDesp = despLaunched > 0 ? Math.max(despLaunched, fixedCost) : Math.max(baseline.avgTotalDesp, fixedCost);
+    totalOutBase = baseDesp + extraExpenses;
+    target0a0 = totalOutBase;
+    marginAchievable = (1 - mRate) > 0.05;
+    if (marginAchievable) {
+      targetProfitRev = totalOutBase / (1 - mRate);
+      targetProfitBRL = targetProfitRev - totalOutBase;
+    }
+  } else {
+    const F = fixedCost + extraExpenses;
+    totalOutBase = F;
+    const v = varAndDedPct / 100;
+    const mcRate = 1 - v;
+    target0a0 = mcRate > 0.01 ? F / mcRate : 0;
+    marginAchievable = (mcRate - mRate) > 0.005;
+    if (marginAchievable) {
+      targetProfitRev = F / (mcRate - mRate);
+      targetProfitBRL = targetProfitRev * mRate;
+    }
+  }
+
+  const gap0a0 = Math.max(0, target0a0 - totalExpectedIn);
+  const gap0a0PerDay = gap0a0 / workdays;
+  const surplus0a0 = Math.max(0, totalExpectedIn - target0a0);
+
+  const gapProfit = targetProfitRev !== null ? Math.max(0, targetProfitRev - totalExpectedIn) : null;
+  const gapProfitPerDay = gapProfit !== null ? gapProfit / workdays : null;
+  const surplusProfit = targetProfitRev !== null ? Math.max(0, totalExpectedIn - targetProfitRev) : 0;
+
+  return {
+    ym,
+    ...inp,
+    recBoletoEff,
+    totalExpectedIn,
+    despLaunched,
+    totalOutBase,
+    target0a0,
+    targetProfitRev,
+    targetProfitBRL,
+    marginAchievable,
+    gap0a0,
+    gap0a0PerDay,
+    surplus0a0,
+    gapProfit,
+    gapProfitPerDay,
+    surplusProfit
+  };
+}
+
+function fmtProjMonthFull(ym) {
+  if (!ym || ym.length < 7) return ym || '';
+  const mo = DRE_MONTH_NAMES[parseInt(ym.slice(5, 7), 10) - 1] || ym.slice(5, 7);
+  return `${mo} / ${ym.slice(0, 4)}`;
+}
+
+function selectProjMonth(ym) {
+  state.projYm = ym;
+  renderProjection(true);
+}
+
+function setProjTargetMargin(pct) {
+  const n = Math.min(50, Math.max(1, Number(pct) || 20));
+  state.projTargetMargin = n;
+  const inp = document.getElementById('proj-target-margin');
+  if (inp) inp.value = String(n);
+  if (PROJ_DATA) {
+    PROJ_DATA.config = { ...(PROJ_DATA.config || {}), targetMarginPct: n };
+  }
+  renderProjection(false);
+}
+
+function onProjMarginInput(val) {
+  setProjTargetMargin(val);
+}
+
+function setProjCalcMode(mode) {
+  state.projCalcMode = (mode === 'cash') ? 'cash' : 'accounting';
+  if (PROJ_DATA) {
+    PROJ_DATA.config = { ...(PROJ_DATA.config || {}), calcMode: state.projCalcMode };
+  }
+  renderProjection(false);
+}
+
+function readProjLiveInputs() {
+  const getVal = (id) => {
+    const el = document.getElementById(id);
+    return el ? el.value : undefined;
+  };
+  return {
+    fixedCost: getVal('proj-inp-fixed'),
+    extraExpenses: getVal('proj-inp-extra-exp'),
+    extraPlanos: getVal('proj-inp-planos'),
+    varAndDedPct: getVal('proj-inp-var-pct'),
+    boletoRiskPct: getVal('proj-inp-boleto-risk'),
+    workdays: getVal('proj-inp-workdays')
+  };
+}
+
+function onProjLiveInput() {
+  renderProjectionVisuals(readProjLiveInputs());
+}
+
+async function saveProjAdjustments(notify = true) {
+  if (!SESSION.isAdmin) return;
+  const ym = state.projYm || getCurrentYmBR();
+  if (!PROJ_DATA) {
+    PROJ_DATA = {
+      v: 1,
+      meta: { file: '', updatedAt: new Date().toISOString(), minYm: ym, maxYm: ym, totalRows: 0, recRows: 0, despRows: 0 },
+      monthly: {},
+      config: { targetMarginPct: state.projTargetMargin, boletoRiskPct: 0, calcMode: state.projCalcMode },
+      overrides: {}
+    };
+  }
+  if (!PROJ_DATA.overrides) PROJ_DATA.overrides = {};
+  const live = readProjLiveInputs();
+  const parsedBoletoRisk = Math.min(100, Math.max(0, Number(live.boletoRiskPct) || 0));
+  const parsedVarPct = Math.min(85, Math.max(0, Number(live.varAndDedPct) || getDreBaselineForProjection().varAndDedPct));
+
+  PROJ_DATA.config = {
+    ...(PROJ_DATA.config || {}),
+    targetMarginPct: state.projTargetMargin,
+    calcMode: state.projCalcMode,
+    boletoRiskPct: parsedBoletoRisk,
+    varAndDedPct: parsedVarPct
+  };
+  PROJ_DATA.overrides[ym] = {
+    fixedCost: Math.max(0, Number(live.fixedCost) || 0),
+    extraExpenses: Math.max(0, Number(live.extraExpenses) || 0),
+    extraPlanos: Math.max(0, Number(live.extraPlanos) || 0),
+    varAndDedPct: parsedVarPct,
+    boletoRiskPct: parsedBoletoRisk,
+    workdays: Math.max(1, Math.round(Number(live.workdays) || countProjWorkdays(ym)))
+  };
+  await markUnpublishedChanges();
+  renderProjection(false);
+  if (notify) {
+    showToast(`✓ Ajustes de ${fmtProjMonthFull(ym)} salvos! Clique em "Publicar no GitHub" para gravar online.`);
+  }
+}
+
+async function resetProjMonthOverrides() {
+  if (!SESSION.isAdmin) return;
+  const ym = state.projYm || getCurrentYmBR();
+  if (PROJ_DATA && PROJ_DATA.overrides && PROJ_DATA.overrides[ym]) {
+    delete PROJ_DATA.overrides[ym];
+  }
+  if (PROJ_DATA && PROJ_DATA.config) {
+    delete PROJ_DATA.config.varAndDedPct;
+    PROJ_DATA.config.boletoRiskPct = 0;
+  }
+  await markUnpublishedChanges();
+  renderProjection(true);
+  showToast('✓ Premissas restauradas para a média real da DRE.');
+}
+
+function renderProjectionVisuals(liveOverride = null) {
+  const ym = state.projYm || getCurrentYmBR();
+  const st = computeProjectionMonth(ym, liveOverride);
+
+  // Mode toggle buttons & explanation
+  const btnAcc = document.getElementById('proj-mode-accounting');
+  const btnCash = document.getElementById('proj-mode-cash');
+  const modeExp = document.getElementById('proj-mode-explain');
+  const isAcc = st.calcMode === 'accounting';
+  if (btnAcc) {
+    btnAcc.className = `rounded-md px-3 py-1 transition cursor-pointer ${isAcc ? 'font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]' : 'font-medium text-[var(--muted-foreground)]'}`;
+  }
+  if (btnCash) {
+    btnCash.className = `rounded-md px-3 py-1 transition cursor-pointer ${!isAcc ? 'font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]' : 'font-medium text-[var(--muted-foreground)]'}`;
+  }
+  if (modeExp) {
+    modeExp.innerHTML = isAcc
+      ? `<strong>Visão Contábil:</strong> calcula a meta considerando que cada nova venda também gera impostos, taxas e custos variáveis (${fmtDrePct(st.varAndDedPct)}).`
+      : `<strong>Visão Caixa do Mês:</strong> calcula quanto precisa entrar no caixa deste mês para cobrir o total de despesas previstas (${fmtBRL(st.totalOutBase)}) e sobrar ${st.targetMarginPct}% líquido.`;
+  }
+
+  // Hero 3 cards
+  const heroEl = document.getElementById('proj-hero-cards');
+  if (heroEl) {
+    const gap0Html = st.gap0a0 <= 0.01
+      ? `<div class="rounded-lg bg-emerald-50 border border-emerald-300 px-3 py-2 text-emerald-800 font-semibold">✓ Meta do 0 a 0 já atingida! Sobra prevista: ${fmtBRL(st.surplus0a0)}</div>`
+      : `<div class="rounded-lg px-3 py-2 space-y-0.5" style="background:rgba(249,231,159,0.45); border:1px solid #DFC45E; color:#7A5F0A">
+           <div class="font-bold tabular-nums">Falta vender: ${fmtBRL(st.gap0a0)}</div>
+           <div class="tabular-nums">Meta diária (${st.workdays} dias úteis): <strong>${fmtBRL(st.gap0a0PerDay)}/dia</strong></div>
+         </div>`;
+
+    let profitCardBody = '';
+    if (!st.marginAchievable) {
+      const maxMarg = Math.max(0, Math.floor((100 - st.varAndDedPct) - 1));
+      profitCardBody = `
+        <div class="rounded-lg bg-red-500/10 border border-red-500/30 px-3 py-2 text-red-700">
+          Com <strong>${fmtDrePct(st.varAndDedPct)}</strong> de custos variáveis + deduções, sobram apenas <strong>${fmtDrePct(100 - st.varAndDedPct)}</strong> de margem de contribuição — não é possível atingir <strong>${st.targetMarginPct}%</strong> de lucro líquido sem reduzir custos variáveis (máximo teórico abaixo de ${maxMarg}%).
+        </div>
+      `;
+    } else {
+      const gapProfHtml = st.gapProfit <= 0.01
+        ? `<div class="rounded-lg bg-emerald-50 border border-emerald-300 px-3 py-2 text-emerald-800 font-semibold">✓ Meta de ${st.targetMarginPct}% já atingida!</div>`
+        : `<div class="rounded-lg px-3 py-2 space-y-0.5" style="background:rgba(124,58,237,0.10); border:1px solid rgba(124,58,237,0.35); color:#6D28D9">
+             <div class="font-bold tabular-nums">Falta vender: ${fmtBRL(st.gapProfit)}</div>
+             <div class="tabular-nums">Meta diária (${st.workdays} dias úteis): <strong>${fmtBRL(st.gapProfitPerDay)}/dia</strong></div>
+           </div>`;
+
+      profitCardBody = `
+        <div class="kpi-number font-bold tabular-nums text-[var(--purple-dark)]">${fmtBRL(st.targetProfitRev)}</div>
+        <div class="space-y-1 text-[var(--muted-foreground)] tabular-nums">
+          <div class="flex justify-between"><span>Lucro líquido alvo (${st.targetMarginPct}%)</span><strong class="text-emerald-700">${fmtBRL(st.targetProfitBRL)}</strong></div>
+          <div class="flex justify-between"><span>Já garantido no mês</span><strong>${fmtBRL(st.totalExpectedIn)}</strong></div>
+        </div>
+        ${gapProfHtml}
+      `;
+    }
+
+    heroEl.innerHTML = `
+      <!-- Card 1: Entradas Previstas -->
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between gap-3" style="border-top: 4px solid #0ea5e9">
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="kpi-title">Entradas Previstas — ${escHtml(fmtDreYmLabel(ym))}</h3>
+            <span class="badge-blue rounded-full px-2 py-0.5 font-semibold">Já contratado</span>
+          </div>
+          <div class="kpi-number font-bold tabular-nums text-[#0284c7]">${fmtBRL(st.totalExpectedIn)}</div>
+          <div class="space-y-1 pt-1 border-t border-[var(--border)]/70 tabular-nums">
+            <div class="flex justify-between gap-2"><span class="text-[var(--muted-foreground)]">Já pago no mês</span><strong>${fmtBRL(st.m.recPaid)}</strong></div>
+            <div class="flex justify-between gap-2"><span class="text-[var(--muted-foreground)]">Cartão aguardando repasse</span><strong>${fmtBRL(st.m.recCardWait)}</strong></div>
+            <div class="flex justify-between gap-2"><span class="text-[var(--muted-foreground)]">Boletos a vencer${st.boletoRiskPct > 0 ? ` (-${st.boletoRiskPct}%)` : ''}</span><strong>${fmtBRL(st.recBoletoEff)}</strong></div>
+            ${st.extraPlanos > 0 ? `<div class="flex justify-between gap-2"><span class="text-[var(--muted-foreground)]">Previsão convênios (Planos)</span><strong>${fmtBRL(st.extraPlanos)}</strong></div>` : ''}
+          </div>
+        </div>
+        <div class="text-[var(--muted-foreground)] pt-2 border-t border-[var(--border)]/60 tabular-nums">
+          Despesas já lançadas no Codental: <strong class="text-[var(--foreground)]">${fmtBRL(st.despLaunched)}</strong>
+        </div>
+      </div>
+
+      <!-- Card 2: Meta 0 a 0 -->
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between gap-3" style="border-top: 4px solid #DFC45E">
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="kpi-title">Meta do 0 a 0 (Empate)</h3>
+            <span class="badge-yellow rounded-full px-2 py-0.5 font-semibold">Ponto de equilíbrio</span>
+          </div>
+          <div class="kpi-number font-bold tabular-nums text-[var(--foreground)]">${fmtBRL(st.target0a0)}</div>
+          <div class="space-y-1 text-[var(--muted-foreground)] tabular-nums">
+            <div class="flex justify-between"><span>${isAcc ? 'Custos fixos + extras' : 'Despesas totais previstas'}</span><strong>${fmtBRL(st.totalOutBase)}</strong></div>
+            ${isAcc ? `<div class="flex justify-between"><span>Margem de contribuição média</span><strong>${fmtDrePct(100 - st.varAndDedPct)}</strong></div>` : ''}
+          </div>
+        </div>
+        ${gap0Html}
+      </div>
+
+      <!-- Card 3: Meta de Lucro -->
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col justify-between gap-3" style="border-top: 4px solid #7C3AED">
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="kpi-title">Meta para ${st.targetMarginPct}% de Lucro</h3>
+            <span class="badge-planos rounded-full px-2 py-0.5 font-semibold">Objetivo do mês</span>
+          </div>
+          ${profitCardBody}
+        </div>
+      </div>
+    `;
+  }
+
+  // Visual Progress Bar Card
+  const progEl = document.getElementById('proj-progress-card');
+  if (progEl) {
+    const maxRef = Math.max(st.targetProfitRev || st.target0a0 || 1, st.totalExpectedIn, 1);
+    const pctIn = Math.min(100, (st.totalExpectedIn / maxRef) * 100);
+    const pct0a0 = Math.min(100, (st.target0a0 / maxRef) * 100);
+    const pctAchievedOfProfit = st.targetProfitRev ? Math.min(999, (st.totalExpectedIn / st.targetProfitRev) * 100) : 0;
+    const pctAchievedOf0a0 = st.target0a0 > 0 ? Math.min(999, (st.totalExpectedIn / st.target0a0) * 100) : 0;
+
+    progEl.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="font-semibold text-[var(--foreground)]">Progresso de ${escHtml(fmtProjMonthFull(ym))}</div>
+        <div class="flex flex-wrap items-center gap-3 tabular-nums text-[var(--muted-foreground)]">
+          <span><strong>${pctAchievedOf0a0.toFixed(0)}%</strong> do 0 a 0</span>
+          ${st.targetProfitRev ? `<span>• <strong class="text-[var(--purple-dark)]">${pctAchievedOfProfit.toFixed(0)}%</strong> da meta de ${st.targetMarginPct}% lucro</span>` : ''}
+        </div>
+      </div>
+      <div class="relative h-4 w-full rounded-full bg-[var(--background)] border border-[var(--border)] overflow-hidden">
+        <div class="h-full rounded-full transition-all" style="width:${pctIn.toFixed(1)}%; background:linear-gradient(90deg, #0ea5e9, #7C3AED)"></div>
+        <div title="Linha do 0 a 0 (${fmtBRL(st.target0a0)})" class="absolute top-0 bottom-0 w-0.5 bg-amber-600" style="left:${pct0a0.toFixed(1)}%"></div>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 text-[var(--muted-foreground)] tabular-nums">
+        <span>Já previsto: <strong class="text-[#0284c7]">${fmtBRL(st.totalExpectedIn)}</strong></span>
+        <span>0 a 0: <strong style="color:#7A5F0A">${fmtBRL(st.target0a0)}</strong></span>
+        ${st.targetProfitRev ? `<span>Meta ${st.targetMarginPct}% lucro: <strong class="text-[var(--purple-dark)]">${fmtBRL(st.targetProfitRev)}</strong></span>` : ''}
+      </div>
+    `;
+  }
+
+  // Hints inside Assumptions Card
+  const hintFixed = document.getElementById('proj-hint-fixed');
+  const hintVar = document.getElementById('proj-hint-var-pct');
+  if (hintFixed) {
+    hintFixed.textContent = `Referência: ${fmtBRL(st.baseline.avgOpenDoors)} (${st.baseline.sourceLabel})`;
+  }
+  if (hintVar) {
+    hintVar.textContent = `Referência DRE: ${fmtDrePct(st.baseline.varAndDedPct)} (${fmtDrePct(st.baseline.dedPct)} deduções + ${fmtDrePct(st.baseline.varPct)} variáveis)`;
+  }
+
+  // Future months projection table
+  renderProjFutureTable();
+}
+
+function renderProjFutureTable() {
+  const wrap = document.getElementById('proj-future-table-wrap');
+  if (!wrap) return;
+  const curYm = getCurrentYmBR();
+  const months = getProjDefaultMonthList().filter(ym => ym >= curYm || (PROJ_DATA?.monthly?.[ym] && (PROJ_DATA.monthly[ym].recCardWait > 0 || PROJ_DATA.monthly[ym].recBoletoOpen > 0)));
+  if (!months.length) {
+    wrap.innerHTML = `<div class="p-4 text-center text-[var(--muted-foreground)]">Nenhum mês futuro disponível.</div>`;
+    return;
+  }
+
+  const rowsHtml = months.map(ym => {
+    const s = computeProjectionMonth(ym);
+    const isSel = ym === state.projYm;
+    const isPastOverdue = ym < curYm;
+    const rowBg = isSel ? 'background:rgba(124,58,237,0.10); font-weight:700;' : '';
+    const gap0Txt = s.gap0a0 <= 0.01
+      ? `<span class="text-emerald-700 font-semibold">✓ Batida</span>`
+      : `<span style="color:#7A5F0A; font-weight:700">${escHtml(fmtBRL(s.gap0a0))}</span>`;
+    const gapProfTxt = s.gapProfit === null
+      ? `<span class="text-red-600">—</span>`
+      : (s.gapProfit <= 0.01
+          ? `<span class="text-emerald-700 font-semibold">✓ Batida</span>`
+          : `<span class="text-[var(--purple-dark)] font-bold">${escHtml(fmtBRL(s.gapProfit))}</span>`);
+
+    return `
+      <tr onclick="selectProjMonth('${ym}')" class="cursor-pointer hover:bg-[var(--background)]/80" style="${rowBg}">
+        <td class="dre-sticky-col font-semibold" style="${isSel ? 'background:#F2ECFE;' : ''}">
+          ${escHtml(fmtDreYmLabel(ym))}${isPastOverdue ? ' <span class="text-[11px] text-amber-800 font-normal">(em atraso)</span>' : ''}
+        </td>
+        <td>${escHtml(fmtBRL(s.m.recPaid))}</td>
+        <td>${escHtml(fmtBRL(s.m.recCardWait))}</td>
+        <td>${escHtml(fmtBRL(s.recBoletoEff))}</td>
+        <td class="font-bold text-[#0284c7]">${escHtml(fmtBRL(s.totalExpectedIn))}</td>
+        <td>${escHtml(fmtBRL(s.target0a0))}</td>
+        <td>${gap0Txt}</td>
+        <td>${s.targetProfitRev !== null ? escHtml(fmtBRL(s.targetProfitRev)) : '—'}</td>
+        <td class="dre-matrix-total-col">${gapProfTxt}</td>
+      </tr>
+    `;
+  }).join('');
+
+  wrap.innerHTML = `
+    <table class="dre-matrix-table">
+      <thead>
+        <tr>
+          <th class="dre-sticky-col">Mês</th>
+          <th>Já Pago</th>
+          <th>Cartão (Aguard.)</th>
+          <th>Boletos (A Vencer)</th>
+          <th>Total Previsto</th>
+          <th>Meta 0 a 0</th>
+          <th>Falta p/ 0 a 0</th>
+          <th>Meta ${state.projTargetMargin}% Lucro</th>
+          <th class="dre-matrix-total-col">Falta p/ ${state.projTargetMargin}% Lucro</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+  `;
+}
+
+function renderProjection(syncInputs = true) {
+  const noFileEl = document.getElementById('proj-no-file-banner');
+  const metaEl = document.getElementById('proj-meta-info');
+  const monthSel = document.getElementById('proj-month-select');
+  const presetsEl = document.getElementById('proj-margin-presets');
+  const marginInp = document.getElementById('proj-target-margin');
+  const emptyDesc = document.getElementById('proj-empty-desc');
+
+  const hasFile = Boolean(PROJ_DATA && PROJ_DATA.monthly && Object.keys(PROJ_DATA.monthly).length > 0);
+  if (noFileEl) noFileEl.classList.toggle('hidden', hasFile);
+  if (!hasFile && emptyDesc && !SESSION.isAdmin) {
+    emptyDesc.textContent = 'Os valores a receber futuros ainda não foram importados pela administração — exibindo projeção baseada na média da DRE.';
+  }
+
+  // Restore saved config defaults on first load
+  if (PROJ_DATA?.config) {
+    if (!state._projCfgLoaded) {
+      if (PROJ_DATA.config.targetMarginPct) state.projTargetMargin = PROJ_DATA.config.targetMarginPct;
+      if (PROJ_DATA.config.calcMode) state.projCalcMode = PROJ_DATA.config.calcMode;
+      state._projCfgLoaded = true;
+    }
+  }
+
+  const months = getProjDefaultMonthList();
+  const curYm = getCurrentYmBR();
+  if (!state.projYm || !months.includes(state.projYm)) {
+    state.projYm = months.includes(curYm) ? curYm : months[0];
+  }
+
+  if (monthSel) {
+    monthSel.innerHTML = months.map(ym => `<option value="${ym}" ${ym === state.projYm ? 'selected' : ''}>${escHtml(fmtProjMonthFull(ym))}</option>`).join('');
+  }
+
+  if (presetsEl) {
+    presetsEl.innerHTML = [10, 15, 20, 25, 30].map(p => {
+      const active = Number(state.projTargetMargin) === p;
+      return `<button type="button" onclick="setProjTargetMargin(${p})" class="rounded-lg border px-2.5 py-1 font-semibold transition cursor-pointer ${active ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]' : 'bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:border-[var(--primary)]'}">${p}%</button>`;
+    }).join('');
+  }
+  if (marginInp) marginInp.value = String(state.projTargetMargin);
+
+  if (metaEl) {
+    if (hasFile) {
+      const upd = PROJ_DATA.meta?.updatedAt ? new Date(PROJ_DATA.meta.updatedAt).toLocaleDateString('pt-BR') : '';
+      metaEl.textContent = `Fluxo futuro carregado: ${fmtDreYmLabel(PROJ_DATA.meta.minYm)} a ${fmtDreYmLabel(PROJ_DATA.meta.maxYm)}${upd ? ` • Atualizado em ${upd}` : ''} • Base de custos sincronizada com a DRE`;
+    } else {
+      const base = getDreBaselineForProjection();
+      metaEl.textContent = `Usando ${base.sourceLabel} • Importe a planilha de Fluxo de Caixa do Codental para somar os valores a receber`;
+    }
+  }
+
+  const assTitle = document.getElementById('proj-assumptions-title');
+  if (assTitle) assTitle.textContent = `Premissas e Ajustes — ${fmtProjMonthFull(state.projYm)}`;
+
+  if (syncInputs) {
+    const inp = getProjEffectiveInputs(state.projYm);
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = String(v); };
+    setVal('proj-inp-fixed', Math.round(inp.fixedCost * 100) / 100);
+    setVal('proj-inp-extra-exp', Math.round(inp.extraExpenses * 100) / 100);
+    setVal('proj-inp-planos', Math.round(inp.extraPlanos * 100) / 100);
+    setVal('proj-inp-var-pct', Math.round(inp.varAndDedPct * 10) / 10);
+    setVal('proj-inp-boleto-risk', Math.round(inp.boletoRiskPct));
+    setVal('proj-inp-workdays', inp.workdays);
+    // Non-admin read-only inputs
+    ['proj-inp-fixed','proj-inp-extra-exp','proj-inp-planos','proj-inp-var-pct','proj-inp-boleto-risk','proj-inp-workdays'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.disabled = !SESSION.isAdmin;
+    });
+  }
+
+  renderProjectionVisuals(null);
+  if (typeof updateGitHubUI === 'function') updateGitHubUI();
+}
+
+async function handleProjFileSelect(file) {
+  if (!file || !SESSION.isAdmin) return;
+  const stEl = document.getElementById('proj-upload-status');
+  const fileInp = document.getElementById('proj-xlsx-input');
+  if (stEl) {
+    stEl.classList.remove('hidden');
+    stEl.innerHTML = `<div class="text-[var(--primary)] font-semibold">Lendo planilha de Fluxo Futuro "${escHtml(file.name)}" no navegador...</div>`;
+  }
+  try {
+    const parsed = await parseProjectionXlsxFile(file);
+    PROJ_DATA = parsed;
+    const curYm = getCurrentYmBR();
+    const yms = Object.keys(parsed.monthly).sort();
+    state.projYm = yms.includes(curYm) ? curYm : (yms.find(y => y >= curYm) || yms[0]);
+    await markUnpublishedChanges();
+    renderProjection(true);
+
+    const rangeTxt = `${fmtDreYmLabel(parsed.meta.minYm)} a ${fmtDreYmLabel(parsed.meta.maxYm)}`;
+    const summaryLine = `✓ Fluxo futuro carregado com sucesso (${rangeTxt} • ${parsed.meta.recRows.toLocaleString('pt-BR')} receitas e ${parsed.meta.despRows.toLocaleString('pt-BR')} despesas lidas).`;
+
+    if (isGitHubConfigured() && GH_CONFIG.autoPublish) {
+      if (stEl) {
+        stEl.innerHTML = `
+          <div class="font-semibold text-emerald-700">${escHtml(summaryLine)}</div>
+          <div id="proj-auto-pub-msg" class="font-medium text-[var(--primary)]">Publicando projeção criptografada automaticamente no GitHub...</div>
+        `;
+      }
+      try {
+        await publishToGitHub(
+          msg => {
+            const el = document.getElementById('proj-auto-pub-msg');
+            if (el) el.textContent = msg;
+          },
+          `Atualiza Projeção (${rangeTxt} — ${file.name})`
+        );
+        if (stEl) {
+          stEl.innerHTML = `
+            <div class="font-semibold text-emerald-700">${escHtml(summaryLine)}</div>
+            <div class="font-semibold text-emerald-700">✓ Criptografada em AES-256 e publicada no GitHub! Em ~1 minuto já estará disponível no site.</div>
+          `;
+        }
+        showToast('✓ Projeção atualizada e publicada automaticamente no GitHub!');
+      } catch (pubErr) {
+        if (stEl) {
+          stEl.innerHTML = `
+            <div class="font-semibold text-emerald-700">${escHtml(summaryLine)}</div>
+            <div class="font-semibold text-red-600">Salvo neste navegador, mas falhou ao publicar no GitHub: ${escHtml(pubErr.message)}</div>
+            <button type="button" onclick="quickPublishFromProj()" class="mt-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] px-3 py-1 font-semibold cursor-pointer">Tentar publicar novamente</button>
+          `;
+        }
+      }
+    } else if (stEl) {
+      stEl.innerHTML = `
+        <div class="font-semibold text-emerald-700">${escHtml(summaryLine)}</div>
+        <div class="flex flex-wrap items-center gap-2 pt-1">
+          <span class="text-[var(--muted-foreground)]">Clique abaixo para criptografar em AES-256 e publicar no GitHub:</span>
+          <button type="button" onclick="quickPublishFromProj()" class="rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] px-3 py-1 font-semibold hover:opacity-90 cursor-pointer">
+            ${isGitHubConfigured() ? 'Publicar agora no GitHub' : 'Conectar e Publicar no GitHub'}
+          </button>
+        </div>
+      `;
+    }
+  } catch (err) {
+    if (stEl) {
+      stEl.innerHTML = `<div class="font-semibold text-red-600">Erro ao importar planilha de projeção: ${escHtml(err.message)}</div>`;
+    }
+  } finally {
+    if (fileInp) fileInp.value = '';
+  }
+}
+
+async function quickPublishFromProj() {
+  if (!SESSION.isAdmin) return;
+  if (!isGitHubConfigured()) {
+    openShareModal(true);
+    return;
+  }
+  const btn = document.getElementById('btn-proj-publish');
+  const lbl = document.getElementById('btn-proj-publish-label');
+  if (btn) btn.disabled = true;
+  if (lbl) lbl.textContent = 'Publicando...';
+  try {
+    await publishToGitHub(
+      msg => { if (lbl) lbl.textContent = msg; },
+      `Atualiza Projeção Financeira (${new Date().toLocaleDateString('pt-BR')})`
+    );
+    showToast('✓ Projeção criptografada e publicada no GitHub com sucesso! Em ~1 minuto já estará no ar.');
+  } catch (err) {
+    showToast('Erro ao publicar Projeção no GitHub: ' + escHtml(err.message), true, 7000);
+  } finally {
+    if (btn) btn.disabled = false;
+    updateGitHubUI();
+  }
+}
+
+// ============================================================
 // 11. PURE-JS .XLSX PARSER (ZIP + XML + CELL FILL COLORS!)
 // ============================================================
 async function readZipEntries(arrayBuffer) {
@@ -5770,7 +6760,8 @@ async function saveAdminDraftToStorage(publishedToGitHub = false) {
       adminUsername: ADMIN_USERNAME,
       users: USERS_CONFIG,
       dataB64: CURRENT_B64,
-      dre: DRE_DATA
+      dre: DRE_DATA,
+      proj: PROJ_DATA
     });
     const enc = await encryptTextAES(draftPayload, ACTIVE_PASSWORD, 80000);
     safeStorageSet('clinica_dash_admin_draft_v2', JSON.stringify({
@@ -5855,6 +6846,7 @@ function summarizeUserPerms(perms) {
   if (t.commissions) tabs.push('Comissões');
   if (t.compare) tabs.push('Comparativo');
   if (t.dre) tabs.push('DRE');
+  if (t.projection) tabs.push('Projeção');
   if (t.records) tabs.push('Lançamentos');
   if (t.schedule) tabs.push('Agendamentos');
   const flags = [];
@@ -5976,6 +6968,8 @@ function setEditorPermissionCheckboxes(perms) {
   document.getElementById('perm-tab-compare').checked = Boolean(t.compare);
   const dreChk = document.getElementById('perm-tab-dre');
   if (dreChk) dreChk.checked = Boolean(t.dre);
+  const projChk = document.getElementById('perm-tab-projection');
+  if (projChk) projChk.checked = Boolean(t.projection);
   document.getElementById('perm-tab-records').checked = Boolean(t.records);
   document.getElementById('perm-tab-schedule').checked = Boolean(t.schedule);
 
@@ -6137,6 +7131,7 @@ async function saveUserFromEditor() {
       commissions: document.getElementById('perm-tab-commissions').checked,
       compare: document.getElementById('perm-tab-compare').checked,
       dre: Boolean(document.getElementById('perm-tab-dre')?.checked),
+      projection: Boolean(document.getElementById('perm-tab-projection')?.checked),
       records: document.getElementById('perm-tab-records').checked,
       schedule: document.getElementById('perm-tab-schedule').checked
     },
@@ -6435,7 +7430,8 @@ async function buildAuthVault(onProgress = null) {
     adminUsername: ADMIN_USERNAME || 'admin',
     users: USERS_CONFIG,
     dataB64,
-    dre: DRE_DATA
+    dre: DRE_DATA,
+    proj: PROJ_DATA
   });
   const adminEnc = await encryptTextAES(adminBundleB64, ACTIVE_PASSWORD, 220000);
 
@@ -6449,7 +7445,8 @@ async function buildAuthVault(onProgress = null) {
     const userBundleB64 = await compressToB64({
       profile: sanitizeProfileForUserVault(u),
       compact: userCompact,
-      dre: u.permissions?.tabs?.dre ? DRE_DATA : null
+      dre: u.permissions?.tabs?.dre ? DRE_DATA : null,
+      proj: u.permissions?.tabs?.projection ? PROJ_DATA : null
     });
     const enc = await encryptTextAES(userBundleB64, u.password, 150000);
     userEntries.push({ id: u.id, uHash, role: u.role, enc });
@@ -6495,7 +7492,8 @@ function buildStandaloneHtmlString(authVaultStr) {
     'chart-tooltip', 'active-chips', 'upload-status', 'lock-error', 'ue-error',
     'share-link-feedback', 'header-user-badge', 'gh-publish-feedback', 'gh-config-feedback',
     'banner-publish-status', 'users-publish-status', 'toast-notification', 'gh-connected-actions', 'upload-gh-connected',
-    'dre-upload-status', 'dre-v1-upgrade-hint', 'dre-cat-config-panel', 'dre-month-detail', 'dre-content'
+    'dre-upload-status', 'dre-v1-upgrade-hint', 'dre-cat-config-panel', 'dre-month-detail', 'dre-content',
+    'proj-upload-status', 'proj-no-file-banner'
   ];
   hideIds.forEach(id => {
     const el = clone.querySelector('#' + id);
@@ -6512,6 +7510,8 @@ function buildStandaloneHtmlString(authVaultStr) {
     'compare-table-dentist', 'compare-table-origin', 'compare-window-desc',
     'dre-annual-grid', 'dre-monthly-cards', 'dre-matrix-wrap', 'dre-month-detail',
     'dre-upload-status', 'dre-cat-config-list', 'dre-year-filters',
+    'proj-hero-cards', 'proj-progress-card', 'proj-future-table-wrap', 'proj-upload-status',
+    'proj-margin-presets', 'proj-month-select',
     'table-summary-bar', 'records-tbody', 'records-pagination',
     'users-list-container', 'ue-dentists-list', 'ue-closedby-list', 'ue-live-preview',
     'ms-dentist', 'ms-payment', 'ms-origin', 'ms-closedBy', 'active-chips', 'upload-status',
@@ -6534,6 +7534,7 @@ function buildStandaloneHtmlString(authVaultStr) {
   resetText('btn-banner-publish', 'Publicar agora no GitHub');
   resetText('btn-users-publish-label', 'Publicar agora no GitHub');
   resetText('btn-dre-publish-label', 'Publicar no GitHub');
+  resetText('btn-proj-publish-label', 'Publicar no GitHub');
   resetText('btn-gh-save', 'Conectar e Salvar');
   resetText('btn-export-label', 'Baixar index.html (Criptografado)');
   resetText('gh-status-pill', 'Não configurado');
@@ -6977,6 +7978,11 @@ function updateGitHubUI() {
     const dreLbl = document.getElementById('btn-dre-publish-label');
     if (dreBtn) dreBtn.disabled = false;
     if (dreLbl) dreLbl.textContent = connected ? 'Publicar no GitHub' : 'Conectar e Publicar no GitHub';
+
+    const projBtn = document.getElementById('btn-proj-publish');
+    const projLbl = document.getElementById('btn-proj-publish-label');
+    if (projBtn) projBtn.disabled = false;
+    if (projLbl) projLbl.textContent = connected ? 'Publicar no GitHub' : 'Conectar e Publicar no GitHub';
   }
 }
 
@@ -7411,6 +8417,7 @@ function renderActiveTab() {
   else if (state.tab === 'commissions') renderCommissions();
   else if (state.tab === 'compare') renderCompare();
   else if (state.tab === 'dre') renderDre();
+  else if (state.tab === 'projection') renderProjection();
   else if (state.tab === 'records') renderRecords();
 }
 
@@ -7481,6 +8488,7 @@ function lockDashboard() {
   RAW_COMPACT = null;
   ALL_RECORDS = [];
   DRE_DATA = null;
+  PROJ_DATA = null;
   USERS_CONFIG = [];
   HAS_UNPUBLISHED_CHANGES = false;
   GH_CONFIG = { repo: detectDefaultGitHubRepo(), branch: 'main', token: '', autoPublish: true };
@@ -7532,7 +8540,7 @@ function applyUrlFilters(params) {
   if (params.get('tipo')) state.typeFilter = params.get('tipo');
   if (params.get('metrica') === 'liquido') state.metricMode = 'liquido';
   const aba = params.get('aba');
-  if (aba && ['overview','commissions','compare','dre','records','schedule'].includes(aba)) state.tab = aba;
+  if (aba && ['overview','commissions','compare','dre','projection','records','schedule'].includes(aba)) state.tab = aba;
   return appliedDates;
 }
 
@@ -7597,6 +8605,7 @@ async function unlockSession(username, password, remember = false) {
       ADMIN_USERNAME = adminBundle.adminUsername || normUser || 'admin';
       USERS_CONFIG = Array.isArray(adminBundle.users) ? adminBundle.users : [];
       DRE_DATA = adminBundle.dre || null;
+      PROJ_DATA = adminBundle.proj || null;
       let dataB64 = adminBundle.dataB64;
 
       // Restore unsaved local Admin draft if matching this buildId
@@ -7606,6 +8615,7 @@ async function unlockSession(username, password, remember = false) {
         USERS_CONFIG = Array.isArray(draft.users) ? draft.users : USERS_CONFIG;
         if (draft.dataB64) dataB64 = draft.dataB64;
         if (draft.dre !== undefined) DRE_DATA = draft.dre;
+        if (draft.proj !== undefined) PROJ_DATA = draft.proj;
         HAS_UNPUBLISHED_CHANGES = !draft.publishedToGitHub;
       } else {
         HAS_UNPUBLISHED_CHANGES = false;
@@ -7643,6 +8653,7 @@ async function unlockSession(username, password, remember = false) {
     CURRENT_B64 = null;
     USERS_CONFIG = [];
     DRE_DATA = userBundle.dre || null;
+    PROJ_DATA = userBundle.proj || null;
     GH_CONFIG = { repo: detectDefaultGitHubRepo(), branch: 'main', token: '', autoPublish: true };
     SESSION.isRealAdmin = false;
     SESSION.isAdmin = false;
@@ -7661,6 +8672,7 @@ async function unlockSession(username, password, remember = false) {
     ADMIN_USERNAME = normUser || 'admin';
     USERS_CONFIG = [];
     DRE_DATA = null;
+    PROJ_DATA = null;
     let dataB64 = plainB64;
 
     const draft = await tryLoadAdminDraft(password);
@@ -7669,6 +8681,7 @@ async function unlockSession(username, password, remember = false) {
       USERS_CONFIG = Array.isArray(draft.users) ? draft.users : [];
       if (draft.dataB64) dataB64 = draft.dataB64;
       if (draft.dre !== undefined) DRE_DATA = draft.dre;
+      if (draft.proj !== undefined) PROJ_DATA = draft.proj;
       HAS_UNPUBLISHED_CHANGES = !draft.publishedToGitHub;
     } else {
       HAS_UNPUBLISHED_CHANGES = false;
