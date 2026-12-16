@@ -964,9 +964,15 @@
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 id="dre-monthly-heading">Painel Mensal — Ano de 2026</h3>
-              <p class="text-[var(--muted-foreground)]">Clique em qualquer cartão de mês para abrir o detalhamento contábil completo daquele mês</p>
+              <p class="text-[var(--muted-foreground)]">Clique em qualquer cartão de mês ou escolha o mês ao lado para abrir o detalhamento contábil completo (Particular, Convênios, Taxas de Cartão e Despesas por Categoria)</p>
             </div>
-            <div id="dre-year-filters" class="flex flex-wrap items-center gap-1.5 no-print"></div>
+            <div class="flex flex-wrap items-center gap-2 no-print">
+              <div id="dre-year-filters" class="flex flex-wrap items-center gap-1.5"></div>
+              <select id="dre-month-select" onchange="onDreMonthSelect(this.value)"
+                class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1 font-medium text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] cursor-pointer">
+                <option value="">Todos os meses</option>
+              </select>
+            </div>
           </div>
 
           <!-- Monthly Cards Grid (Janeiro a Dezembro) -->
@@ -984,6 +990,7 @@
               <p class="text-[var(--muted-foreground)]">Role horizontalmente para comparar os meses — a coluna de contas da DRE permanece fixa à esquerda</p>
             </div>
             <div class="flex flex-wrap items-center gap-2 no-print">
+              <button id="btn-dre-exp-rec" type="button" onclick="toggleDreMatrixGroup('rec')" class="rounded-lg border px-2.5 py-1 font-medium cursor-pointer" style="background:rgba(102,205,170,0.18); border-color:rgba(102,205,170,0.55); color:#0f766e">Ocultar Receitas</button>
               <button id="btn-dre-exp-ded" type="button" onclick="toggleDreMatrixGroup('ded')" class="rounded-lg border border-red-300 px-2.5 py-1 font-medium cursor-pointer" style="background:rgba(220,38,38,0.08); color:#B91C1C">Ocultar Deduções</button>
               <button id="btn-dre-exp-var" type="button" onclick="toggleDreMatrixGroup('var')" class="rounded-lg border border-[var(--butter-border)] px-2.5 py-1 font-medium cursor-pointer" style="background:rgba(249,231,159,0.45); color:#7A5F0A">Ocultar Custos Variáveis</button>
               <button id="btn-dre-exp-od" type="button" onclick="toggleDreMatrixGroup('od')" class="rounded-lg border border-[var(--purple)]/40 px-2.5 py-1 font-medium cursor-pointer" style="background:rgba(124,58,237,0.10); color:#6D28D9">Ocultar Custo Open Doors</button>
@@ -2215,6 +2222,7 @@ const state = {
   commAnnualYear: 2026,
   mobileFiltersOpen: false,
   dreYear: '2026', // 'all' | '2026' | '2025' | '2024'
+  dreExpandRec: true,
   dreExpandDed: true,
   dreExpandVar: true,
   dreExpandOd: true,
@@ -3103,6 +3111,9 @@ function switchTab(tab) {
     mWrap.classList.toggle('md:flex', canToggleMetric && tab !== 'dre' && tab !== 'projection' && tab !== 'schedule' && tab !== 'commissions_annual');
   }
   renderActiveTab();
+  if ((tab === 'dre' || tab === 'projection') && typeof loadDreRemoteConfig === 'function') {
+    loadDreRemoteConfig(true);
+  }
   if (tab === 'projection' && !PROJ_WD_DIRTY && typeof loadProjRemoteConfig === 'function') {
     loadProjRemoteConfig(true);
   }
@@ -5863,12 +5874,233 @@ function classifyDreExpenseCategory(rawCat, rawName) {
   return cat;
 }
 
+const DRE_CONFIG_PATH = 'config/dre.json';
+const DRE_CONVENIO_KEYS = ['AMIL DENTAL', 'DENTSIM', 'SULAMÉRICA'];
+let DRE_REMOTE_SHA = '';
+let DRE_SAVING_GH = false;
+
+function normalizeDreConvenio(rawConv) {
+  const n = normText(rawConv);
+  if (!n || n === 'particular') return { kind: 'particular', label: 'Particular' };
+  if (n.includes('amil')) return { kind: 'convenio', label: 'AMIL DENTAL' };
+  if (n.includes('dentsim')) return { kind: 'convenio', label: 'DENTSIM' };
+  if (n.includes('sulamerica') || n.includes('sul america')) return { kind: 'convenio', label: 'SULAMÉRICA' };
+  return { kind: 'convenio', label: String(rawConv || '').trim().toUpperCase() };
+}
+
+function normalizeDreMonthEntry(entry) {
+  if (!entry || typeof entry !== 'object') {
+    return {
+      recBruto: 0, recParticularBruto: 0, recParticularLiq: 0,
+      recConvenios: 0, convenios: {}, taxas: 0, rec: 0, cats: {}
+    };
+  }
+  const hasGross = entry.recBruto !== undefined && entry.recBruto !== null;
+  const recNet = Math.round((Number(entry.rec) || 0) * 100) / 100;
+  const recBruto = hasGross ? Math.round((Number(entry.recBruto) || 0) * 100) / 100 : recNet;
+  const taxas = hasGross
+    ? Math.round(Math.max(0, Number(entry.taxas !== undefined ? entry.taxas : (recBruto - recNet))) * 100) / 100
+    : 0;
+  const convenios = {};
+  if (entry.convenios && typeof entry.convenios === 'object') {
+    for (const [k, v] of Object.entries(entry.convenios)) {
+      const n = Math.round((Number(v) || 0) * 100) / 100;
+      if (n > 0) convenios[k] = n;
+    }
+  }
+  const recConvenios = entry.recConvenios !== undefined
+    ? Math.round((Number(entry.recConvenios) || 0) * 100) / 100
+    : Math.round(Object.values(convenios).reduce((s, v) => s + v, 0) * 100) / 100;
+  const recParticularBruto = entry.recParticularBruto !== undefined
+    ? Math.round((Number(entry.recParticularBruto) || 0) * 100) / 100
+    : Math.round(Math.max(0, recBruto - recConvenios) * 100) / 100;
+  const recParticularLiq = entry.recParticularLiq !== undefined
+    ? Math.round((Number(entry.recParticularLiq) || 0) * 100) / 100
+    : Math.round(Math.max(0, recNet - recConvenios) * 100) / 100;
+  const cats = {};
+  if (entry.cats && typeof entry.cats === 'object') {
+    for (const [k, v] of Object.entries(entry.cats)) {
+      const n = Math.round((Number(v) || 0) * 100) / 100;
+      if (n > 0) cats[k] = n;
+    }
+  }
+  return {
+    recBruto,
+    recParticularBruto,
+    recParticularLiq,
+    recConvenios,
+    convenios,
+    taxas,
+    rec: recNet,
+    cats
+  };
+}
+
+function normalizeDrePayload(raw) {
+  if (!raw || typeof raw !== 'object' || !raw.monthly || typeof raw.monthly !== 'object') return null;
+  const cleanMonthly = {};
+  const yms = Object.keys(raw.monthly).filter(k => /^\d{4}-\d{2}$/.test(k)).sort();
+  if (!yms.length) return null;
+  for (const ym of yms) {
+    cleanMonthly[ym] = normalizeDreMonthEntry(raw.monthly[ym]);
+  }
+  const years = Array.from(new Set(yms.map(y => y.slice(0, 4)))).sort();
+  const dedCats = Array.isArray(raw.deductionCats) ? [...raw.deductionCats] : [...DRE_DEFAULT_DEDUCTION_CATS];
+  const odCats = Array.isArray(raw.openDoorsCats) && raw.openDoorsCats.length ? [...raw.openDoorsCats] : [...DRE_DEFAULT_OPEN_DOORS_CATS];
+  return {
+    v: Number(raw.v) || 3,
+    pipeline: 'codental_dre',
+    meta: {
+      ...(raw.meta || {}),
+      minYm: yms[0],
+      maxYm: yms[yms.length - 1],
+      years
+    },
+    monthly: cleanMonthly,
+    deductionCats: dedCats,
+    openDoorsCats: odCats
+  };
+}
+
+async function loadDreRemoteConfig(reRender = false) {
+  const repo = normalizeGitHubRepo(GH_CONFIG?.repo || detectDefaultGitHubRepo());
+  const branch = (GH_CONFIG?.branch || 'main').trim() || 'main';
+  const token = GH_CONFIG?.token || '';
+  const ts = Date.now();
+  let parsed = null;
+  let sha = '';
+
+  // 1) Leitura direta da API do GitHub (sem cache e sem esperar rebuild do GitHub Pages)
+  if (repo && /^[^/\s]+\/[^/\s]+$/.test(repo)) {
+    try {
+      const headers = { 'Accept': 'application/vnd.github+json' };
+      if (token) headers['Authorization'] = 'Bearer ' + token;
+      const res = await fetch(
+        `https://api.github.com/repos/${repo}/contents/${DRE_CONFIG_PATH}?ref=${encodeURIComponent(branch)}&_t=${ts}`,
+        { headers, cache: 'no-store' }
+      );
+      if (res.ok) {
+        const j = await res.json();
+        if (j && j.content) {
+          parsed = JSON.parse(base64ToUtf8(j.content));
+          sha = j.sha || '';
+        }
+      }
+    } catch {}
+  }
+
+  // 2) Fallback: arquivo relativo no mesmo domínio (sem cache)
+  if (!parsed) {
+    try {
+      const res = await fetch(`./${DRE_CONFIG_PATH}?_t=${ts}`, { cache: 'no-store' });
+      if (res.ok) parsed = await res.json();
+    } catch {}
+  }
+
+  const normalized = normalizeDrePayload(parsed);
+  if (!normalized) return false;
+  if (sha) DRE_REMOTE_SHA = sha;
+
+  // Usa o arquivo do repositório se não houver DRE local ou se o remoto for igual/mais recente (ou v3 com abertura completa)
+  const localTs = Date.parse(DRE_DATA?.meta?.updatedAt || '') || 0;
+  const remoteTs = Date.parse(normalized.meta?.updatedAt || '') || 0;
+  const localMonths = Object.keys(DRE_DATA?.monthly || {}).length;
+  const remoteMonths = Object.keys(normalized.monthly || {}).length;
+  const localIsOlderSchema = !DRE_DATA || (Number(DRE_DATA.v) || 0) < 3;
+
+  if (!DRE_DATA || localMonths === 0 || localIsOlderSchema || remoteTs >= localTs || remoteMonths > localMonths) {
+    DRE_DATA = normalized;
+    if (reRender) {
+      if (state.tab === 'dre' && typeof renderDre === 'function') renderDre();
+      else if (state.tab === 'projection' && typeof renderProjection === 'function') renderProjection();
+    }
+  }
+  return true;
+}
+
+async function saveDreToGitHub(commitMsg) {
+  if (!SESSION.isAdmin || !DRE_DATA) return false;
+  if (DRE_SAVING_GH) return false;
+  if (!isGitHubConfigured()) {
+    throw new Error('Conecte o GitHub (em Publicar) para salvar a DRE no repositório.');
+  }
+  DRE_SAVING_GH = true;
+  const repo = normalizeGitHubRepo(GH_CONFIG.repo);
+  const branch = (GH_CONFIG.branch || 'main').trim() || 'main';
+  const token = GH_CONFIG.token;
+  const apiUrl = `https://api.github.com/repos/${repo}/contents/${DRE_CONFIG_PATH}`;
+  const headers = {
+    'Authorization': 'Bearer ' + token,
+    'Accept': 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28'
+  };
+
+  try {
+    const fetchSha = async () => {
+      const r = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}&_t=${Date.now()}`, { headers, cache: 'no-store' });
+      if (r.status === 404) return undefined;
+      if (r.status === 401 || r.status === 403) {
+        throw new Error('Token sem permissão Contents (Read and write).');
+      }
+      if (!r.ok) throw new Error(`Falha ao consultar GitHub (HTTP ${r.status}).`);
+      const j = await r.json();
+      return j.sha;
+    };
+
+    const normalized = normalizeDrePayload(DRE_DATA);
+    if (!normalized) throw new Error('Base da DRE vazia.');
+    normalized.meta.updatedAt = new Date().toISOString();
+    DRE_DATA = normalized;
+    const jsonStr = JSON.stringify(normalized, null, 2) + '\n';
+    const rangeTxt = `${fmtDreYmLabel(normalized.meta.minYm)} a ${fmtDreYmLabel(normalized.meta.maxYm)}`;
+    const msg = commitMsg || `Atualiza DRE Codental (${rangeTxt})`;
+
+    const putFile = async (sha) => {
+      const body = {
+        message: msg,
+        content: utf8ToBase64(jsonStr),
+        branch
+      };
+      if (sha) body.sha = sha;
+      return fetch(apiUrl, {
+        method: 'PUT',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+    };
+
+    let sha = await fetchSha();
+    let putRes = await putFile(sha);
+    if (putRes.status === 409 || putRes.status === 422) {
+      sha = await fetchSha();
+      putRes = await putFile(sha);
+    }
+    if (!putRes.ok) {
+      let errMsg = `Erro ao salvar DRE no GitHub (HTTP ${putRes.status}).`;
+      try {
+        const ej = await putRes.json();
+        if (putRes.status === 401 || putRes.status === 403) {
+          errMsg = 'Sem permissão de escrita no repositório (Contents → Read and write).';
+        } else if (ej && ej.message) {
+          errMsg = ej.message;
+        }
+      } catch {}
+      throw new Error(errMsg);
+    }
+    const resJson = await putRes.json();
+    DRE_REMOTE_SHA = resJson?.content?.sha || '';
+    return true;
+  } finally {
+    DRE_SAVING_GH = false;
+  }
+}
+
 async function parseDreXlsxFile(file) {
   const buf = await file.arrayBuffer();
   const zip = await readZipEntries(buf);
   const parser = new DOMParser();
 
-  // Optional sharedStrings.xml (fluxo-de-caixa.xlsx uses inlineStr and omits sharedStrings)
+  // Optional sharedStrings.xml (exportação bruta da Codental usa inlineStr)
   const ss = [];
   const ssXml = await zip.getText('xl/sharedStrings.xml');
   if (ssXml) {
@@ -5891,7 +6123,7 @@ async function parseDreXlsxFile(file) {
   }
 
   const sheetXml = await zip.getText(sheetPath);
-  if (!sheetXml) throw new Error('Não foi possível ler a planilha de Fluxo de Caixa.');
+  if (!sheetXml) throw new Error('Não foi possível ler a planilha de Fluxo de Caixa da Codental.');
   const sdoc = parser.parseFromString(sheetXml, 'application/xml');
   const rowNodes = sdoc.getElementsByTagName('row');
   if (!rowNodes.length) throw new Error('A planilha enviada está vazia.');
@@ -5911,17 +6143,19 @@ async function parseDreXlsxFile(file) {
     return raw;
   };
 
-  // Detect columns from Row 1 headers (with safe defaults for padrão fluxo-de-caixa.xlsx)
+  // Detect columns from Row 1 headers (padrão exportação bruta Codental)
   const colMap = {
     tipo: 'A',
     nome: 'B',
     desc: 'D',
     categoria: 'E',
+    convenio: 'F',
     dtVenc: 'G',
     dtPag: 'H',
     valor: 'I',
     valorLiq: 'J',
-    pago: 'K'
+    pago: 'K',
+    formaPag: 'L'
   };
 
   const firstCells = rowNodes[0].getElementsByTagName('c');
@@ -5935,11 +6169,13 @@ async function parseDreXlsxFile(file) {
     else if (h === 'nome' || h === 'paciente') { colMap.nome = col; matchedHeaders++; }
     else if (h === 'descricao') { colMap.desc = col; }
     else if (h === 'categoria') { colMap.categoria = col; matchedHeaders++; }
+    else if (h === 'convenio' || h === 'plano' || h === 'operadora') { colMap.convenio = col; matchedHeaders++; }
     else if (h === 'data de vencimento' || h === 'vencimento') { colMap.dtVenc = col; matchedHeaders++; }
     else if (h === 'data de pagamento' || h === 'data pagamento') { colMap.dtPag = col; matchedHeaders++; }
     else if (h === 'valor') { colMap.valor = col; matchedHeaders++; }
     else if (h === 'valor liquido' || h === 'liquido') { colMap.valorLiq = col; matchedHeaders++; }
-    else if (h === 'pago?' || h === 'pago') { colMap.pago = col; matchedHeaders++; }
+    else if (h === 'pago?' || h === 'pago' || h === 'status') { colMap.pago = col; matchedHeaders++; }
+    else if (h === 'forma de pagamento' || h === 'meio de pagamento') { colMap.formaPag = col; }
   }
 
   const startRowIdx = matchedHeaders >= 3 ? 1 : 0;
@@ -5947,8 +6183,25 @@ async function parseDreXlsxFile(file) {
   let totalRows = 0;
   let paidReceitas = 0;
   let paidDespesas = 0;
-  const allCatsSeen = new Set();
+  let ignoredUnpaid = 0;
 
+  const ensureMonth = (ym) => {
+    if (!monthly[ym]) {
+      monthly[ym] = {
+        recBruto: 0,
+        recParticularBruto: 0,
+        recParticularLiq: 0,
+        recConvenios: 0,
+        convenios: {},
+        taxas: 0,
+        rec: 0,
+        cats: {}
+      };
+    }
+    return monthly[ym];
+  };
+
+  // Lê TODAS as linhas sem pré-filtrar e separa rigorosamente pela coluna "Tipo" (Receita vs Despesa)
   for (let r = startRowIdx; r < rowNodes.length; r++) {
     const cNodes = rowNodes[r].getElementsByTagName('c');
     const row = {};
@@ -5962,51 +6215,84 @@ async function parseDreXlsxFile(file) {
     totalRows++;
 
     const pagoVal = normText(row[colMap.pago]);
-    if (pagoVal && pagoVal !== 'pago' && pagoVal !== 'sim' && pagoVal !== 's') continue;
-
-    const ym = parseDreDateToYm(row[colMap.dtPag]) || parseDreDateToYm(row[colMap.dtVenc]);
-    if (!ym) continue;
-
-    if (!monthly[ym]) monthly[ym] = { recBruto: 0, taxas: 0, rec: 0, cats: {} };
+    const isPaid = (pagoVal === 'pago' || pagoVal === 'sim' || pagoVal === 's');
+    const isExplicitlyUnpaid = (pagoVal.includes('nao') || pagoVal.includes('aguard') || pagoVal.includes('pend') || pagoVal.includes('aberto') || pagoVal.includes('cancel'));
 
     if (tipo === 'receita') {
+      // Convênios (AMIL DENTAL, DENTSIM, SULAMÉRICA) e Particular: somente lançamentos pagos (Pago? = Pago)
+      if (!isPaid) {
+        ignoredUnpaid++;
+        continue;
+      }
+      // Agrupa pelo mês da Data de Pagamento (data de recebimento)
+      const ym = parseDreDateToYm(row[colMap.dtPag]) || parseDreDateToYm(row[colMap.dtVenc]);
+      if (!ym) continue;
+
       const vBruto = parseDreNumber(row[colMap.valor]);
       const vLiq = parseDreNumber(row[colMap.valorLiq]);
       const brutoFinal = vBruto !== 0 ? vBruto : vLiq;
       const liqFinal = vLiq !== 0 ? vLiq : brutoFinal;
-      monthly[ym].recBruto += brutoFinal;
-      monthly[ym].rec += liqFinal;
+      if (brutoFinal === 0 && liqFinal === 0) continue;
+
+      const mObj = ensureMonth(ym);
+      const convInfo = normalizeDreConvenio(row[colMap.convenio]);
+      if (convInfo.kind === 'particular') {
+        mObj.recParticularBruto += brutoFinal;
+        mObj.recParticularLiq += liqFinal;
+      } else {
+        mObj.recConvenios += brutoFinal;
+        mObj.convenios[convInfo.label] = (mObj.convenios[convInfo.label] || 0) + brutoFinal;
+      }
+      mObj.recBruto += brutoFinal;
+      mObj.rec += liqFinal;
       paidReceitas++;
     } else {
-      const amount = Math.abs(parseDreNumber(row[colMap.valor]));
+      // Tipo = Despesa: desconsidera somente se explicitamente Não pago / Aguardando
+      if (isExplicitlyUnpaid) {
+        ignoredUnpaid++;
+        continue;
+      }
+      const ym = parseDreDateToYm(row[colMap.dtPag]) || parseDreDateToYm(row[colMap.dtVenc]);
+      if (!ym) continue;
+
+      // Usa Valor ou Valor Líquido preenchido — nunca zera despesa quando Valor Líquido está em branco na Codental
+      const vBruto = Math.abs(parseDreNumber(row[colMap.valor]));
+      const vLiq = Math.abs(parseDreNumber(row[colMap.valorLiq]));
+      const amount = vBruto > 0 ? vBruto : vLiq;
       if (amount <= 0) continue;
+
+      const mObj = ensureMonth(ym);
       const expLabel = [row[colMap.nome], row[colMap.desc]].filter(Boolean).join(' ');
       const cat = classifyDreExpenseCategory(row[colMap.categoria], expLabel);
-      allCatsSeen.add(cat);
-      monthly[ym].cats[cat] = (monthly[ym].cats[cat] || 0) + amount;
+      mObj.cats[cat] = (mObj.cats[cat] || 0) + amount;
       paidDespesas++;
     }
   }
 
   const yms = Object.keys(monthly).sort();
   if (!yms.length) {
-    throw new Error('Nenhum lançamento pago de Receita ou Despesa foi encontrado. Verifique se o arquivo é a planilha de Fluxo de Caixa.');
+    throw new Error('Nenhum lançamento pago de Receita ou Despesa foi encontrado. Verifique se o arquivo é a exportação bruta da Codental.');
   }
 
-  // Round all values cleanly to 2 decimal places keeping recBruto - taxas === rec
+  // Round cleanly to 2 decimal places keeping recBruto - taxas === rec
   for (const ym of yms) {
-    monthly[ym].recBruto = Math.round(monthly[ym].recBruto * 100) / 100;
-    monthly[ym].rec = Math.round(monthly[ym].rec * 100) / 100;
-    monthly[ym].taxas = Math.round(Math.max(0, monthly[ym].recBruto - monthly[ym].rec) * 100) / 100;
-    for (const k of Object.keys(monthly[ym].cats)) {
-      monthly[ym].cats[k] = Math.round(monthly[ym].cats[k] * 100) / 100;
+    const m = monthly[ym];
+    m.recBruto = Math.round(m.recBruto * 100) / 100;
+    m.recParticularBruto = Math.round(m.recParticularBruto * 100) / 100;
+    m.recParticularLiq = Math.round(m.recParticularLiq * 100) / 100;
+    m.recConvenios = Math.round(m.recConvenios * 100) / 100;
+    m.rec = Math.round(m.rec * 100) / 100;
+    m.taxas = Math.round(Math.max(0, m.recBruto - m.rec) * 100) / 100;
+    for (const ck of Object.keys(m.convenios)) {
+      m.convenios[ck] = Math.round(m.convenios[ck] * 100) / 100;
+    }
+    for (const k of Object.keys(m.cats)) {
+      m.cats[k] = Math.round(m.cats[k] * 100) / 100;
     }
   }
 
-  const yearsSet = new Set(yms.map(y => y.slice(0, 4)));
-  const years = Array.from(yearsSet).sort();
+  const years = Array.from(new Set(yms.map(y => y.slice(0, 4)))).sort();
 
-  // Preserve previous custom Deduction & Open Doors classifications if already configured
   const prevDed = (DRE_DATA && Array.isArray(DRE_DATA.deductionCats))
     ? DRE_DATA.deductionCats
     : DRE_DEFAULT_DEDUCTION_CATS;
@@ -6019,7 +6305,8 @@ async function parseDreXlsxFile(file) {
   const odList = prevOd.filter(c => !dedNorm.has(normText(c)));
 
   return {
-    v: 2,
+    v: 3,
+    pipeline: 'codental_dre',
     meta: {
       file: file.name || 'fluxo-de-caixa.xlsx',
       updatedAt: new Date().toISOString(),
@@ -6028,6 +6315,7 @@ async function parseDreXlsxFile(file) {
       totalRows,
       paidReceitas,
       paidDespesas,
+      ignoredUnpaid,
       years
     },
     monthly,
@@ -6043,24 +6331,14 @@ function mergeDreData(existing, incoming) {
   }
   const mergedMonthly = {};
   for (const [ym, val] of Object.entries(existing.monthly)) {
-    mergedMonthly[ym] = {
-      rec: val.rec || 0,
-      ...(val.recBruto !== undefined ? { recBruto: val.recBruto } : {}),
-      ...(val.taxas !== undefined ? { taxas: val.taxas } : {}),
-      cats: { ...(val.cats || {}) }
-    };
+    mergedMonthly[ym] = normalizeDreMonthEntry(val);
   }
   const addedMonths = [];
   const updatedMonths = [];
   for (const [ym, val] of Object.entries(incoming.monthly || {})) {
     if (mergedMonthly[ym]) updatedMonths.push(ym);
     else addedMonths.push(ym);
-    mergedMonthly[ym] = {
-      recBruto: val.recBruto,
-      taxas: val.taxas,
-      rec: val.rec,
-      cats: { ...(val.cats || {}) }
-    };
+    mergedMonthly[ym] = normalizeDreMonthEntry(val);
   }
   addedMonths.sort();
   updatedMonths.sort();
@@ -6072,7 +6350,8 @@ function mergeDreData(existing, incoming) {
 
   return {
     data: {
-      v: 2,
+      v: 3,
+      pipeline: 'codental_dre',
       meta: {
         file: incoming.meta?.file || existing.meta?.file || 'fluxo-de-caixa.xlsx',
         updatedAt: new Date().toISOString(),
@@ -6081,6 +6360,7 @@ function mergeDreData(existing, incoming) {
         totalRows: (existing.meta?.totalRows || 0) + (incoming.meta?.totalRows || 0),
         paidReceitas: incoming.meta?.paidReceitas || 0,
         paidDespesas: incoming.meta?.paidDespesas || 0,
+        ignoredUnpaid: incoming.meta?.ignoredUnpaid || 0,
         years
       },
       monthly: mergedMonthly,
@@ -6127,21 +6407,27 @@ function getAllDreCategories() {
 }
 
 function computeDreMonthStats(ym) {
-  const entry = DRE_DATA?.monthly?.[ym];
-  if (!entry) {
+  const rawEntry = DRE_DATA?.monthly?.[ym];
+  if (!rawEntry) {
     return {
       ym, hasData: false, hasGrossDetail: false,
-      recBruto: 0, taxas: 0, dedTaxes: 0, dedTotal: 0, recLiq: 0,
-      varCost: 0, mc: 0, mcPct: 0, odCost: 0, profit: 0, margin: 0, breakEven: 0,
+      recBruto: 0, recParticularBruto: 0, recParticularLiq: 0, recConvenios: 0, convenios: {},
+      taxas: 0, recNetCard: 0, dedTaxes: 0, dedTotal: 0, recLiq: 0,
+      varCost: 0, mc: 0, mcPct: 0, odCost: 0, totalDespesas: 0, profit: 0, margin: 0, breakEven: 0,
       dedCats: [], varCats: [], odCats: []
     };
   }
+  const entry = normalizeDreMonthEntry(rawEntry);
   const dedSet = getDreDeductionSet();
   const odSet = getDreOpenDoorsSet();
-  const hasGrossDetail = entry.recBruto !== undefined && entry.recBruto !== null;
-  const recNetCard = Number(entry.rec) || 0;
-  const recBruto = hasGrossDetail ? (Number(entry.recBruto) || 0) : recNetCard;
-  const taxas = hasGrossDetail ? Math.max(0, Number(entry.taxas) || (recBruto - recNetCard)) : 0;
+  const hasGrossDetail = rawEntry.recBruto !== undefined && rawEntry.recBruto !== null;
+  const recNetCard = entry.rec;
+  const recBruto = entry.recBruto;
+  const recParticularBruto = entry.recParticularBruto;
+  const recParticularLiq = entry.recParticularLiq;
+  const recConvenios = entry.recConvenios;
+  const convenios = { ...(entry.convenios || {}) };
+  const taxas = entry.taxas;
 
   let dedTaxes = 0;
   let varCost = 0;
@@ -6151,7 +6437,7 @@ function computeDreMonthStats(ym) {
   const odCats = [];
 
   if (taxas > 0.004) {
-    dedCats.push(['Taxas de Maquininha / Cartão', taxas]);
+    dedCats.push(['Taxas de Cartão / Maquininha', taxas]);
   }
 
   for (const [cat, rawVal] of Object.entries(entry.cats || {})) {
@@ -6178,19 +6464,23 @@ function computeDreMonthStats(ym) {
   const mc = recLiq - varCost;
   const mcPct = recLiq > 0 ? (mc / recLiq) * 100 : 0;
   const profit = mc - odCost;
+  const totalDespesas = dedTaxes + varCost + odCost;
   const margin = recLiq > 0 ? (profit / recLiq) * 100 : 0;
   const breakEven = mcPct > 0 ? (odCost / (mcPct / 100)) : 0;
 
   return {
     ym, hasData: true, hasGrossDetail,
-    recBruto, taxas, dedTaxes, dedTotal, recLiq,
-    varCost, mc, mcPct, odCost, profit, margin, breakEven,
+    recBruto, recParticularBruto, recParticularLiq, recConvenios, convenios,
+    taxas, recNetCard, dedTaxes, dedTotal, recLiq,
+    varCost, mc, mcPct, odCost, totalDespesas, profit, margin, breakEven,
     dedCats, varCats, odCats
   };
 }
 
 function computeDreYearStats(year) {
-  let recBruto = 0, taxas = 0, dedTaxes = 0, varCost = 0, odCost = 0;
+  let recBruto = 0, recParticularBruto = 0, recParticularLiq = 0, recConvenios = 0;
+  let taxas = 0, recNetCard = 0, dedTaxes = 0, varCost = 0, odCost = 0, totalDespesas = 0;
+  const convenios = {};
   let monthsWithData = 0;
   let lastMonthIdx = -1;
   let hasGrossDetail = true;
@@ -6202,10 +6492,18 @@ function computeDreYearStats(year) {
       lastMonthIdx = m - 1;
       if (!st.hasGrossDetail) hasGrossDetail = false;
       recBruto += st.recBruto;
+      recParticularBruto += st.recParticularBruto;
+      recParticularLiq += st.recParticularLiq;
+      recConvenios += st.recConvenios;
+      for (const [ck, cv] of Object.entries(st.convenios || {})) {
+        convenios[ck] = (convenios[ck] || 0) + cv;
+      }
       taxas += st.taxas;
+      recNetCard += st.recNetCard;
       dedTaxes += st.dedTaxes;
       varCost += st.varCost;
       odCost += st.odCost;
+      totalDespesas += st.totalDespesas;
     }
   }
   const dedTotal = taxas + dedTaxes;
@@ -6217,8 +6515,9 @@ function computeDreYearStats(year) {
   const breakEven = mcPct > 0 ? (odCost / (mcPct / 100)) : 0;
   return {
     year, hasData: monthsWithData > 0, hasGrossDetail, monthsWithData, lastMonthIdx,
-    recBruto, taxas, dedTaxes, dedTotal, recLiq,
-    varCost, mc, mcPct, odCost, profit, margin, breakEven
+    recBruto, recParticularBruto, recParticularLiq, recConvenios, convenios,
+    taxas, recNetCard, dedTaxes, dedTotal, recLiq,
+    varCost, mc, mcPct, odCost, totalDespesas, profit, margin, breakEven
   };
 }
 
@@ -6244,7 +6543,8 @@ function buildDreCardHtml(title, st, opts = {}) {
   const hasData = st.hasData;
 
   const recBrutoStr = hasData ? fmtAccountingBRL(st.recBruto) : '';
-  const dedStr = hasData ? fmtAccountingBRL(st.dedTotal) : '';
+  const taxasStr = hasData ? fmtAccountingBRL(st.taxas) : '';
+  const dedTaxesStr = hasData ? fmtAccountingBRL(st.dedTaxes) : '';
   const recLiqStr = hasData ? fmtAccountingBRL(st.recLiq) : 'R$  -';
   const varStr = hasData ? fmtAccountingBRL(st.varCost) : '';
   const mcStr = hasData ? fmtAccountingBRL(st.mc) : 'R$  -';
@@ -6257,6 +6557,12 @@ function buildDreCardHtml(title, st, opts = {}) {
   const marginCls = !hasData || Math.abs(st.margin) < 0.005
     ? 'dre-margin-zero'
     : (st.margin < 0 ? 'dre-margin-neg' : 'dre-margin-pos');
+
+  const dedTaxesRowHtml = hasData && st.dedTaxes > 0.004 ? `
+        <div class="dre-row">
+          <span class="dre-row-lbl text-[#B91C1C]">(-) Impostos s/ Receita</span>
+          <span class="dre-row-val">${escHtml(dedTaxesStr)}</span>
+        </div>` : '';
 
   const beRowHtml = isAnnual ? `
         <div class="dre-row">
@@ -6276,9 +6582,10 @@ function buildDreCardHtml(title, st, opts = {}) {
           <span class="dre-row-val">${escHtml(recBrutoStr)}</span>
         </div>
         <div class="dre-row">
-          <span class="dre-row-lbl text-[#B91C1C]">(-) Deduções (Taxas + Impostos)</span>
-          <span class="dre-row-val">${escHtml(dedStr)}</span>
+          <span class="dre-row-lbl text-[#B91C1C]">(-) Taxas de Cartão</span>
+          <span class="dre-row-val">${escHtml(taxasStr)}</span>
         </div>
+        ${dedTaxesRowHtml}
         <div class="dre-row dre-row-sep">
           <span class="dre-row-lbl">(=) Receita Líquida</span>
           <span class="dre-row-val font-semibold">${escHtml(recLiqStr)}</span>
@@ -6315,13 +6622,31 @@ function selectDreYear(yr) {
   renderDre();
 }
 
+function onDreMonthSelect(ym) {
+  state.dreSelectedYm = ym || null;
+  if (ym && ym.length >= 7 && state.dreYear !== 'all' && state.dreYear !== ym.slice(0, 4)) {
+    state.dreYear = ym.slice(0, 4);
+    renderDre();
+    return;
+  }
+  renderDreMonthlyCards();
+  renderDreMonthDetail();
+  if (ym) {
+    const box = document.getElementById('dre-month-detail');
+    if (box && typeof box.scrollIntoView === 'function') {
+      box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }
+}
+
 function toggleDreAnnualCompact() {
   state.dreAnnualCompact = !state.dreAnnualCompact;
   renderDre();
 }
 
 function toggleDreMatrixGroup(group) {
-  if (group === 'ded') state.dreExpandDed = !state.dreExpandDed;
+  if (group === 'rec') state.dreExpandRec = !state.dreExpandRec;
+  else if (group === 'ded') state.dreExpandDed = !state.dreExpandDed;
   else if (group === 'var') state.dreExpandVar = !state.dreExpandVar;
   else if (group === 'od') state.dreExpandOd = !state.dreExpandOd;
   renderDreMatrix();
@@ -6329,6 +6654,8 @@ function toggleDreMatrixGroup(group) {
 
 function toggleDreMonthDetail(ym) {
   state.dreSelectedYm = (state.dreSelectedYm === ym) ? null : ym;
+  const ms = document.getElementById('dre-month-select');
+  if (ms) ms.value = state.dreSelectedYm || '';
   renderDreMonthlyCards();
   renderDreMonthDetail();
 }
@@ -6367,18 +6694,31 @@ async function toggleDreCategoryGroup(catName) {
   }
   DRE_DATA.deductionCats = dedList;
   DRE_DATA.openDoorsCats = odList;
-  await markUnpublishedChanges();
   renderDre();
   renderDreCatConfig();
+  if (isGitHubConfigured() && GH_CONFIG.autoPublish) {
+    try {
+      await saveDreToGitHub(`Atualiza classificação contábil da DRE (${catName})`);
+      showToast(`✓ Classificação de "${catName}" salva em config/dre.json no GitHub!`);
+    } catch (e) {
+      showToast('Classificação alterada localmente; clique em Salvar DRE no GitHub para sincronizar.', true);
+    }
+  }
 }
 
 async function resetDreDefaultCategories() {
   if (!SESSION.isAdmin || !DRE_DATA) return;
   DRE_DATA.deductionCats = [...DRE_DEFAULT_DEDUCTION_CATS];
   DRE_DATA.openDoorsCats = [...DRE_DEFAULT_OPEN_DOORS_CATS];
-  await markUnpublishedChanges();
   renderDre();
   renderDreCatConfig();
+  if (isGitHubConfigured() && GH_CONFIG.autoPublish) {
+    try {
+      await saveDreToGitHub('Restaura classificação contábil padrão da DRE');
+      showToast('✓ Classificação padrão da DRE salva no GitHub!');
+      return;
+    } catch {}
+  }
   showToast('✓ Classificação contábil da DRE restaurada para o padrão.');
 }
 
@@ -6451,6 +6791,15 @@ function renderDreMonthDetail() {
     }).join('');
   };
 
+  const convEntries = Object.entries(st.convenios || {}).filter(([, v]) => v > 0.004).sort((a, b) => b[1] - a[1]);
+  const convListHtml = convEntries.length
+    ? convEntries.map(([k, v]) => `
+        <div class="flex items-center justify-between gap-2 tabular-nums">
+          <span class="text-[var(--muted-foreground)]">${escHtml(k)}</span>
+          <span class="font-semibold text-[var(--foreground)]">${fmtBRL(v)}</span>
+        </div>`).join('')
+    : `<div class="text-[var(--muted-foreground)]">Sem recebimentos de convênios no mês.</div>`;
+
   box.classList.remove('hidden');
   box.innerHTML = `
     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-2">
@@ -6458,17 +6807,68 @@ function renderDreMonthDetail() {
         <h4>Detalhamento Contábil — ${escHtml(moName)} de ${escHtml(yr)}</h4>
         <p class="text-[var(--muted-foreground)]">
           Receita Bruta: <strong>${fmtBRL(st.recBruto)}</strong> •
+          Taxas de Cartão: <strong class="text-red-700">${fmtBRL(st.taxas)}</strong> •
           Receita Líquida: <strong>${fmtBRL(st.recLiq)}</strong> •
-          Lucro Líquido: <strong class="${st.profit < 0 ? 'dre-val-neg' : 'dre-margin-pos'}">${fmtAccountingBRL(st.profit)} (${fmtDrePct(st.margin)})</strong> •
-          Ponto de Equilíbrio: <strong>${st.breakEven > 0 ? fmtBRL(st.breakEven) : '—'}</strong>
+          Total de Despesas: <strong>${fmtBRL(st.totalDespesas)}</strong> •
+          Lucro Líquido: <strong class="${st.profit < 0 ? 'dre-val-neg' : 'dre-margin-pos'}">${fmtAccountingBRL(st.profit)} (${fmtDrePct(st.margin)})</strong>
         </p>
       </div>
       <button type="button" onclick="toggleDreMonthDetail('${escHtml(ym)}')" class="rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1 font-medium hover:border-[var(--primary)] cursor-pointer">Fechar</button>
     </div>
+
+    <!-- Abertura Codental de Receitas & Taxas -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div class="rounded-lg border bg-[var(--card)] p-3 space-y-1.5" style="border-color: rgba(102,205,170,0.65);">
+        <div class="flex items-center justify-between border-b border-[var(--border)] pb-1.5">
+          <span class="font-bold" style="color:#0f766e">Receita Particular (Codental)</span>
+          <span class="font-bold tabular-nums">${fmtBRL(st.recParticularBruto)}</span>
+        </div>
+        <div class="flex items-center justify-between gap-2 tabular-nums">
+          <span class="text-[var(--muted-foreground)]">Valor Bruto (Particular)</span>
+          <span class="font-semibold">${fmtBRL(st.recParticularBruto)}</span>
+        </div>
+        <div class="flex items-center justify-between gap-2 tabular-nums">
+          <span class="text-red-700">(-) Taxas de Cartão (Valor - Líquido)</span>
+          <span class="font-semibold text-red-700">${fmtBRL(st.taxas)}</span>
+        </div>
+        <div class="flex items-center justify-between gap-2 tabular-nums border-t border-[var(--border)] pt-1">
+          <span class="font-semibold">(=) Particular Líquido</span>
+          <span class="font-bold" style="color:#0f766e">${fmtBRL(st.recParticularLiq)}</span>
+        </div>
+      </div>
+
+      <div class="rounded-lg border bg-[var(--card)] p-3 space-y-1.5" style="border-color: rgba(125,107,145,0.45);">
+        <div class="flex items-center justify-between border-b border-[var(--border)] pb-1.5">
+          <span class="font-bold" style="color:#6D28D9">Receita de Convênios (Pagos)</span>
+          <span class="font-bold tabular-nums">${fmtBRL(st.recConvenios)}</span>
+        </div>
+        ${convListHtml}
+      </div>
+
+      <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 space-y-1.5">
+        <div class="flex items-center justify-between border-b border-[var(--border)] pb-1.5">
+          <span class="font-bold text-[var(--foreground)]">Resumo de Despesas &amp; Resultado</span>
+          <span class="font-bold tabular-nums ${st.profit < 0 ? 'dre-val-neg' : 'dre-margin-pos'}">${fmtAccountingBRL(st.profit)}</span>
+        </div>
+        <div class="flex items-center justify-between gap-2 tabular-nums">
+          <span class="text-[var(--muted-foreground)]">Receita Líquida (após Taxas + Imp.)</span>
+          <span class="font-semibold">${fmtBRL(st.recLiq)}</span>
+        </div>
+        <div class="flex items-center justify-between gap-2 tabular-nums">
+          <span class="text-[var(--muted-foreground)]">Total de Despesas (Categorias)</span>
+          <span class="font-semibold">${fmtBRL(st.totalDespesas)}</span>
+        </div>
+        <div class="flex items-center justify-between gap-2 tabular-nums border-t border-[var(--border)] pt-1">
+          <span class="font-semibold">Ponto de Equilíbrio</span>
+          <span class="font-semibold">${st.breakEven > 0 ? fmtBRL(st.breakEven) : '—'}</span>
+        </div>
+      </div>
+    </div>
+
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
       <div class="rounded-lg border border-red-300 bg-[var(--card)] p-3 space-y-2">
         <div class="flex items-center justify-between border-b border-[var(--border)] pb-1.5">
-          <span class="font-bold text-red-700">Deduções da Receita</span>
+          <span class="font-bold text-red-700">Deduções (Taxas + Impostos)</span>
           <span class="font-bold tabular-nums">${fmtBRL(st.dedTotal)}</span>
         </div>
         <div class="space-y-2">${renderCatList(st.dedCats, st.dedTotal, '#DC2626')}</div>
@@ -6531,9 +6931,11 @@ function renderDreMatrix() {
   const wrap = document.getElementById('dre-matrix-wrap');
   if (!wrap || !DRE_DATA) return;
 
+  const btnRec = document.getElementById('btn-dre-exp-rec');
   const btnDed = document.getElementById('btn-dre-exp-ded');
   const btnVar = document.getElementById('btn-dre-exp-var');
   const btnOd = document.getElementById('btn-dre-exp-od');
+  if (btnRec) btnRec.textContent = state.dreExpandRec ? 'Ocultar Receitas' : 'Expandir Receitas';
   if (btnDed) btnDed.textContent = state.dreExpandDed ? 'Ocultar Deduções' : 'Expandir Deduções';
   if (btnVar) btnVar.textContent = state.dreExpandVar ? 'Ocultar Custos Variáveis' : 'Expandir Custos Variáveis';
   if (btnOd) btnOd.textContent = state.dreExpandOd ? 'Ocultar Custo Open Doors' : 'Expandir Custo Open Doors';
@@ -6550,6 +6952,7 @@ function renderDreMatrix() {
 
   const mStats = yms.map(ym => computeDreMonthStats(ym));
   const totRecBruto = mStats.reduce((s, x) => s + x.recBruto, 0);
+  const totPartBruto = mStats.reduce((s, x) => s + x.recParticularBruto, 0);
   const totTaxas = mStats.reduce((s, x) => s + x.taxas, 0);
   const totDed = mStats.reduce((s, x) => s + x.dedTotal, 0);
   const totRecLiq = totRecBruto - totDed;
@@ -6557,9 +6960,19 @@ function renderDreMatrix() {
   const totMc = totRecLiq - totVar;
   const totMcPct = totRecLiq > 0 ? (totMc / totRecLiq) * 100 : 0;
   const totOd = mStats.reduce((s, x) => s + x.odCost, 0);
+  const totDespesas = mStats.reduce((s, x) => s + x.totalDespesas, 0);
   const totProfit = totMc - totOd;
   const totMargin = totRecLiq > 0 ? (totProfit / totRecLiq) * 100 : 0;
   const totBreakEven = totMcPct > 0 ? (totOd / (totMcPct / 100)) : 0;
+
+  // Collect active convênio labels across selected months
+  const convKeySet = new Set(DRE_CONVENIO_KEYS);
+  for (const s of mStats) {
+    for (const k of Object.keys(s.convenios || {})) convKeySet.add(k);
+  }
+  const activeConvKeys = Array.from(convKeySet).filter(k =>
+    mStats.some(s => (s.convenios?.[k] || 0) > 0.004)
+  );
 
   const { dedList, varList, odList } = getAllDreCategories();
   const filterNonZeroCats = (cats) => cats.filter(cat =>
@@ -6591,9 +7004,31 @@ function renderDreMatrix() {
     `;
   }).join('');
 
+  const recSubRows = (totPartBruto > 0.004 ? `
+      <tr class="dre-matrix-row-sub">
+        <td class="dre-sticky-col pl-4">• Particular (Bruto)</td>
+        ${mStats.map(s => `<td>${cellVal(s.recParticularBruto)}</td>`).join('')}
+        <td class="dre-matrix-total-col">${cellVal(totPartBruto)}</td>
+      </tr>
+  ` : '') + activeConvKeys.map(ck => {
+    let sum = 0;
+    const tds = mStats.map(s => {
+      const v = s.convenios?.[ck] || 0;
+      sum += v;
+      return `<td>${cellVal(v)}</td>`;
+    }).join('');
+    return `
+      <tr class="dre-matrix-row-sub">
+        <td class="dre-sticky-col pl-4">• Convênio: ${escHtml(ck)}</td>
+        ${tds}
+        <td class="dre-matrix-total-col">${cellVal(sum)}</td>
+      </tr>
+    `;
+  }).join('');
+
   const taxasSubRow = totTaxas > 0.004 ? `
       <tr class="dre-matrix-row-sub">
-        <td class="dre-sticky-col pl-4">• Taxas de Maquininha / Cartão</td>
+        <td class="dre-sticky-col pl-4">• Taxas de Cartão (Valor - Valor Líquido)</td>
         ${mStats.map(s => `<td>${cellVal(s.taxas)}</td>`).join('')}
         <td class="dre-matrix-total-col">${cellVal(totTaxas)}</td>
       </tr>
@@ -6612,13 +7047,14 @@ function renderDreMatrix() {
         </tr>
       </thead>
       <tbody>
-        <tr class="dre-matrix-row-rec">
-          <td class="dre-sticky-col">(+) Receita Bruta</td>
+        <tr class="dre-matrix-row-rec cursor-pointer" onclick="toggleDreMatrixGroup('rec')" title="Clique para expandir ou ocultar abertura de Particular e Convênios">
+          <td class="dre-sticky-col">${state.dreExpandRec ? '▾' : '▸'} (+) Receita Bruta</td>
           ${mStats.map(s => `<td>${cellVal(s.recBruto)}</td>`).join('')}
           <td class="dre-matrix-total-col">${cellVal(totRecBruto)}</td>
         </tr>
-        <tr class="dre-matrix-row-ded cursor-pointer" onclick="toggleDreMatrixGroup('ded')" title="Clique para expandir ou ocultar deduções">
-          <td class="dre-sticky-col">${state.dreExpandDed ? '▾' : '▸'} (-) Deduções da Receita</td>
+        ${state.dreExpandRec ? recSubRows : ''}
+        <tr class="dre-matrix-row-ded cursor-pointer" onclick="toggleDreMatrixGroup('ded')" title="Clique para expandir ou ocultar taxas de cartão e impostos">
+          <td class="dre-sticky-col">${state.dreExpandDed ? '▾' : '▸'} (-) Deduções (Taxas de Cartão + Impostos)</td>
           ${mStats.map(s => `<td>${cellVal(s.dedTotal)}</td>`).join('')}
           <td class="dre-matrix-total-col">${cellVal(totDed)}</td>
         </tr>
@@ -6645,8 +7081,13 @@ function renderDreMatrix() {
           <td class="dre-matrix-total-col">${cellVal(totOd)}</td>
         </tr>
         ${state.dreExpandOd ? renderCatSubRows(activeOdCats) : ''}
+        <tr class="dre-matrix-row-sub">
+          <td class="dre-sticky-col font-semibold text-[var(--foreground)]">Total de Despesas (Categorias)</td>
+          ${mStats.map(s => `<td class="font-semibold text-[var(--foreground)]">${cellVal(s.totalDespesas)}</td>`).join('')}
+          <td class="dre-matrix-total-col">${cellVal(totDespesas)}</td>
+        </tr>
         <tr class="dre-matrix-row-profit">
-          <td class="dre-sticky-col">(=) Lucro / Prejuízo Líquido</td>
+          <td class="dre-sticky-col">(=) Resultado / Lucro Líquido</td>
           ${mStats.map(s => `<td>${cellVal(s.profit, true)}</td>`).join('')}
           <td class="dre-matrix-total-col">${cellVal(totProfit, true)}</td>
         </tr>
@@ -6685,13 +7126,13 @@ function renderDre() {
   if (!hasData) {
     if (v1Hint) v1Hint.classList.add('hidden');
     if (emptyDesc && !SESSION.isAdmin) {
-      emptyDesc.textContent = 'Os dados da DRE ainda não foram importados e publicados pela administração.';
+      emptyDesc.textContent = 'Os dados da DRE ainda não foram importados e salvos pela administração.';
     }
-    if (metaEl) metaEl.textContent = 'Aguardando importação da planilha de Fluxo de Caixa (.xlsx)';
+    if (metaEl) metaEl.textContent = 'Aguardando importação da planilha bruta da Codental (.xlsx)';
     return;
   }
 
-  // Show gentle upgrade notice to Admin if any saved month is still v1 (missing recBruto / taxas)
+  // Show gentle upgrade notice to Admin if any saved month is missing v3 Particular/Convenios breakdown
   const needsV2Gross = Object.values(DRE_DATA.monthly).some(m => m.recBruto === undefined || m.recBruto === null);
   if (v1Hint) v1Hint.classList.toggle('hidden', !(SESSION.isAdmin && needsV2Gross));
 
@@ -6703,10 +7144,10 @@ function renderDre() {
   if (metaEl) {
     const updDate = DRE_DATA.meta?.updatedAt ? new Date(DRE_DATA.meta.updatedAt).toLocaleDateString('pt-BR') : '';
     const totMonths = Object.keys(DRE_DATA.monthly).length;
-    metaEl.textContent = `Período: ${fmtDreYmLabel(DRE_DATA.meta.minYm)} a ${fmtDreYmLabel(DRE_DATA.meta.maxYm)} (${totMonths} meses) • DRE Contábil (Regime de Caixa)${updDate ? ` • Atualizado em ${updDate}` : ''}`;
+    metaEl.textContent = `Período: ${fmtDreYmLabel(DRE_DATA.meta.minYm)} a ${fmtDreYmLabel(DRE_DATA.meta.maxYm)} (${totMonths} meses) • Pipeline Contábil Codental (config/dre.json)${updDate ? ` • Atualizado em ${updDate}` : ''}`;
   }
 
-  // 1. Painel Anual (2024, 2025 e 2026 lado a lado)
+  // 1. Painel Anual (2024, 2025, 2026 e próximos anos lado a lado)
   const annualHeading = document.getElementById('dre-annual-heading');
   if (annualHeading && years.length) {
     const yrTxt = years.length > 1
@@ -6752,7 +7193,7 @@ function renderDre() {
     }).join('');
   }
 
-  // 2. Filtros de ano do Painel Mensal
+  // 2. Filtros de ano e mês do Painel Mensal
   const yfEl = document.getElementById('dre-year-filters');
   if (yfEl) {
     const opts = [{ id: 'all', label: `Todos (${years[0]}–${years[years.length - 1]})` }]
@@ -6770,6 +7211,18 @@ function renderDre() {
     }).join('');
   }
 
+  const msEl = document.getElementById('dre-month-select');
+  if (msEl) {
+    const allYms = Object.keys(DRE_DATA.monthly || {}).sort();
+    const filteredYms = (state.dreYear === 'all' ? allYms : allYms.filter(y => y.startsWith(state.dreYear + '-'))).slice().reverse();
+    msEl.innerHTML = `<option value="">Todos os meses</option>` + filteredYms.map(ym => {
+      const moIdx = parseInt(ym.slice(5, 7), 10) - 1;
+      const lbl = `${DRE_MONTH_NAMES[moIdx] || ym.slice(5, 7)}/${ym.slice(0, 4)}`;
+      const sel = state.dreSelectedYm === ym ? 'selected' : '';
+      return `<option value="${escHtml(ym)}" ${sel}>${escHtml(lbl)}</option>`;
+    }).join('');
+  }
+
   renderDreMonthlyCards();
   renderDreMonthDetail();
   renderDreMatrix();
@@ -6784,7 +7237,7 @@ async function handleDreFileSelect(file, mode = 'merge') {
   const replaceInp = document.getElementById('dre-xlsx-replace-input');
   if (stEl) {
     stEl.classList.remove('hidden');
-    stEl.innerHTML = `<div class="text-[var(--primary)] font-semibold">Lendo planilha DRE "${escHtml(file.name)}" no navegador...</div>`;
+    stEl.innerHTML = `<div class="text-[var(--primary)] font-semibold">Processando exportação bruta da Codental "${escHtml(file.name)}" (pipeline exclusivo da DRE)...</div>`;
   }
   try {
     const parsed = await parseDreXlsxFile(file);
@@ -6816,40 +7269,34 @@ async function handleDreFileSelect(file, mode = 'merge') {
     const latestYear = DRE_DATA.meta.years[DRE_DATA.meta.years.length - 1] || '2026';
     state.dreYear = latestYear;
     state.dreSelectedYm = null;
-    await markUnpublishedChanges();
     renderDre();
 
     const rangeTxt = `${fmtDreYmLabel(DRE_DATA.meta.minYm)} a ${fmtDreYmLabel(DRE_DATA.meta.maxYm)}`;
-    const summaryLine = `✓ DRE atualizada com sucesso: ${summaryDetail}.`;
+    const countsNote = `${parsed.meta.paidReceitas.toLocaleString('pt-BR')} receitas pagas • ${parsed.meta.paidDespesas.toLocaleString('pt-BR')} despesas${parsed.meta.ignoredUnpaid ? ` • ${parsed.meta.ignoredUnpaid} não pagos ignorados` : ''}`;
+    const summaryLine = `✓ DRE Codental atualizada: ${summaryDetail} (${countsNote}).`;
 
-    if (isGitHubConfigured() && GH_CONFIG.autoPublish) {
+    if (isGitHubConfigured()) {
       if (stEl) {
         stEl.innerHTML = `
           <div class="font-semibold text-emerald-700">${escHtml(summaryLine)}</div>
-          <div id="dre-auto-pub-msg" class="font-medium text-[var(--primary)]">Publicando DRE criptografada automaticamente no GitHub...</div>
+          <div id="dre-auto-pub-msg" class="font-medium text-[var(--primary)]">Salvando e enviando config/dre.json automaticamente ao GitHub...</div>
         `;
       }
       try {
-        await publishToGitHub(
-          msg => {
-            const el = document.getElementById('dre-auto-pub-msg');
-            if (el) el.textContent = msg;
-          },
-          `Atualiza DRE (${rangeTxt} — ${file.name})`
-        );
+        await saveDreToGitHub(`Atualiza DRE Codental (${rangeTxt} — ${file.name})`);
         if (stEl) {
           stEl.innerHTML = `
             <div class="font-semibold text-emerald-700">${escHtml(summaryLine)}</div>
-            <div class="font-semibold text-emerald-700">✓ Criptografada em AES-256 e publicada no GitHub! Em ~1 minuto já estará disponível no site.</div>
+            <div class="font-semibold text-emerald-700">✓ Salvo em config/dre.json no GitHub! Já disponível imediatamente em todos os logins e dispositivos.</div>
           `;
         }
-        showToast('✓ DRE atualizada e publicada automaticamente no GitHub!');
+        showToast('✓ DRE Codental salva e sincronizada automaticamente no GitHub!');
       } catch (pubErr) {
         if (stEl) {
           stEl.innerHTML = `
             <div class="font-semibold text-emerald-700">${escHtml(summaryLine)}</div>
-            <div class="font-semibold text-red-600">Salvo neste navegador, mas falhou ao publicar no GitHub: ${escHtml(pubErr.message)}</div>
-            <button type="button" onclick="quickPublishFromDre()" class="mt-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] px-3 py-1 font-semibold cursor-pointer">Tentar publicar novamente</button>
+            <div class="font-semibold text-red-600">Erro ao enviar config/dre.json ao GitHub: ${escHtml(pubErr.message)}</div>
+            <button type="button" onclick="quickPublishFromDre()" class="mt-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] px-3 py-1 font-semibold cursor-pointer">Tentar salvar novamente</button>
           `;
         }
       }
@@ -6857,9 +7304,9 @@ async function handleDreFileSelect(file, mode = 'merge') {
       stEl.innerHTML = `
         <div class="font-semibold text-emerald-700">${escHtml(summaryLine)}</div>
         <div class="flex flex-wrap items-center gap-2 pt-1">
-          <span class="text-[var(--muted-foreground)]">Clique abaixo para criptografar em AES-256 e publicar no GitHub:</span>
+          <span class="text-[var(--muted-foreground)]">Conecte o GitHub para salvar config/dre.json no repositório:</span>
           <button type="button" onclick="quickPublishFromDre()" class="rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] px-3 py-1 font-semibold hover:opacity-90 cursor-pointer">
-            ${isGitHubConfigured() ? 'Publicar agora no GitHub' : 'Conectar e Publicar no GitHub'}
+            Conectar e Salvar no GitHub
           </button>
         </div>
       `;
@@ -6883,17 +7330,15 @@ async function quickPublishFromDre() {
   const btn = document.getElementById('btn-dre-publish');
   const lbl = document.getElementById('btn-dre-publish-label');
   if (btn) btn.disabled = true;
-  if (lbl) lbl.textContent = 'Publicando...';
+  if (lbl) lbl.textContent = 'Salvando DRE...';
   try {
-    await publishToGitHub(
-      msg => { if (lbl) lbl.textContent = msg; },
-      `Atualiza DRE (${new Date().toLocaleDateString('pt-BR')})`
-    );
-    showToast('✓ DRE criptografada e publicada no GitHub com sucesso! Em ~1 minuto já estará no ar.');
+    await saveDreToGitHub(`Atualiza DRE Codental (${new Date().toLocaleDateString('pt-BR')})`);
+    showToast('✓ DRE salva em config/dre.json no GitHub e sincronizada para todos os dispositivos!');
   } catch (err) {
-    showToast('Erro ao publicar DRE no GitHub: ' + escHtml(err.message), true, 7000);
+    showToast('Erro ao salvar DRE no GitHub: ' + escHtml(err.message), true, 7000);
   } finally {
     if (btn) btn.disabled = false;
+    if (lbl) lbl.textContent = 'Salvar DRE no GitHub';
     updateGitHubUI();
   }
 }
@@ -10218,7 +10663,7 @@ function updateGitHubUI() {
     const dreBtn = document.getElementById('btn-dre-publish');
     const dreLbl = document.getElementById('btn-dre-publish-label');
     if (dreBtn) dreBtn.disabled = false;
-    if (dreLbl) dreLbl.textContent = connected ? 'Publicar no GitHub' : 'Conectar e Publicar no GitHub';
+    if (dreLbl) dreLbl.textContent = connected ? 'Salvar DRE no GitHub' : 'Conectar e Salvar DRE';
 
     const projBtn = document.getElementById('btn-proj-publish');
     const projLbl = document.getElementById('btn-proj-publish-label');
@@ -10846,6 +11291,9 @@ async function finishSessionBoot(compact, remember, savedCreds) {
   switchTab(state.tab);
   if (typeof loadFiltersRemoteConfig === 'function') {
     loadFiltersRemoteConfig(true);
+  }
+  if (typeof loadDreRemoteConfig === 'function') {
+    loadDreRemoteConfig(true);
   }
   if (typeof loadProjRemoteConfig === 'function') {
     loadProjRemoteConfig(true);
