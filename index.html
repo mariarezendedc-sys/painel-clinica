@@ -1103,9 +1103,12 @@
             </div>
 
             <div class="rounded-lg border border-[var(--border)] bg-[var(--background)]/60 p-3 space-y-1">
-              <label for="proj-inp-workdays" class="block font-semibold text-[var(--foreground)]">Dias Úteis no Mês (editável)</label>
-              <input id="proj-inp-workdays" type="number" inputmode="numeric" step="1" min="1" max="31" oninput="onProjWorkdaysInlineInput(this.value, 'assumptions')" onblur="onProjWorkdaysInlineBlur(this, 'assumptions')" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 font-semibold tabular-nums text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]">
-              <p id="proj-hint-workdays" class="text-[var(--muted-foreground)]">Altere aqui ou direto nos cards de Meta Diária para recalcular na hora</p>
+              <label for="proj-inp-workdays" class="block font-semibold text-[var(--foreground)]">Dias Úteis no Mês</label>
+              <div class="flex items-center gap-1.5">
+                <input id="proj-inp-workdays" type="number" inputmode="numeric" step="1" min="1" max="31" oninput="onProjWorkdaysInlineInput(this.value, 'assumptions')" onblur="onProjWorkdaysInlineBlur(this, 'assumptions')" onkeydown="if(event.key==='Enter'){event.preventDefault();saveProjWorkdaysToGitHub();}" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 font-semibold tabular-nums text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]">
+                <button type="button" onclick="saveProjWorkdaysToGitHub()" class="admin-only proj-wd-save-btn shrink-0 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] px-2.5 py-1.5 font-semibold hover:opacity-90 transition cursor-pointer">Salvar</button>
+              </div>
+              <p id="proj-wd-status-assumptions" class="text-[var(--muted-foreground)]">Salvo no repositório GitHub para todos os logins e dispositivos</p>
             </div>
           </div>
         </section>
@@ -2794,6 +2797,9 @@ function switchTab(tab) {
     mWrap.classList.toggle('md:flex', canToggleMetric && tab !== 'dre' && tab !== 'projection' && tab !== 'schedule');
   }
   renderActiveTab();
+  if (tab === 'projection' && !PROJ_WD_DIRTY && typeof loadProjRemoteConfig === 'function') {
+    loadProjRemoteConfig(true);
+  }
 }
 
 function setMetricMode(m) {
@@ -6216,6 +6222,244 @@ async function parseProjectionXlsxFile(file) {
   };
 }
 
+const PROJ_CONFIG_PATH = 'config/projecao.json';
+let PROJ_REMOTE_CONFIG = { diasUteis: null, porMes: {}, updatedAt: '', sha: '', loaded: false };
+let PROJ_WD_SAVING = false;
+let PROJ_WD_DIRTY = false;
+
+function base64ToUtf8(b64) {
+  const clean = String(b64 || '').replace(/\s+/g, '');
+  const bin = atob(clean);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+function getRemoteWorkdaysForMonth(ym) {
+  if (!PROJ_REMOTE_CONFIG || !PROJ_REMOTE_CONFIG.loaded) return null;
+  const pm = PROJ_REMOTE_CONFIG.porMes;
+  if (pm && pm[ym] !== undefined && isFinite(Number(pm[ym])) && Number(pm[ym]) >= 1) {
+    return Math.min(31, Math.round(Number(pm[ym])));
+  }
+  if (PROJ_REMOTE_CONFIG.diasUteis !== null && isFinite(Number(PROJ_REMOTE_CONFIG.diasUteis)) && Number(PROJ_REMOTE_CONFIG.diasUteis) >= 1) {
+    return Math.min(31, Math.round(Number(PROJ_REMOTE_CONFIG.diasUteis)));
+  }
+  return null;
+}
+
+function setProjWorkdaysStatus(msg, tone = 'muted') {
+  const toneCls = tone === 'ok'
+    ? 'text-emerald-700 font-semibold'
+    : tone === 'saving'
+      ? 'text-[var(--primary)] font-semibold'
+      : tone === 'dirty'
+        ? 'text-amber-700 font-medium'
+        : tone === 'error'
+          ? 'text-red-600 font-semibold'
+          : 'text-[var(--muted-foreground)]';
+  ['proj-wd-status-0a0', 'proj-wd-status-profit', 'proj-wd-status-assumptions'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.className = `text-[11px] ${toneCls}`;
+    el.textContent = msg || '';
+  });
+}
+
+async function loadProjRemoteConfig(reRenderIfProjection = false) {
+  const repo = normalizeGitHubRepo(GH_CONFIG?.repo || detectDefaultGitHubRepo());
+  const branch = (GH_CONFIG?.branch || 'main').trim() || 'main';
+  const token = GH_CONFIG?.token || '';
+  const ts = Date.now();
+  let parsed = null;
+  let sha = '';
+
+  // 1) Leitura direta da API do GitHub (sem cache e sem aguardar rebuild do GitHub Pages)
+  if (repo && /^[^/\s]+\/[^/\s]+$/.test(repo)) {
+    try {
+      const headers = { 'Accept': 'application/vnd.github+json' };
+      if (token) headers['Authorization'] = 'Bearer ' + token;
+      const res = await fetch(
+        `https://api.github.com/repos/${repo}/contents/${PROJ_CONFIG_PATH}?ref=${encodeURIComponent(branch)}&_t=${ts}`,
+        { headers, cache: 'no-store' }
+      );
+      if (res.ok) {
+        const j = await res.json();
+        if (j && j.content) {
+          parsed = JSON.parse(base64ToUtf8(j.content));
+          sha = j.sha || '';
+        }
+      }
+    } catch {}
+  }
+
+  // 2) Fallback: arquivo relativo servido no mesmo domínio (sem cache)
+  if (!parsed) {
+    try {
+      const res = await fetch(`./${PROJ_CONFIG_PATH}?_t=${ts}`, { cache: 'no-store' });
+      if (res.ok) {
+        parsed = await res.json();
+      }
+    } catch {}
+  }
+
+  if (!parsed || typeof parsed !== 'object') return false;
+
+  const nextDias = (parsed.diasUteis !== undefined && isFinite(Number(parsed.diasUteis)) && Number(parsed.diasUteis) >= 1)
+    ? Math.min(31, Math.round(Number(parsed.diasUteis)))
+    : null;
+  const nextPorMes = (parsed.porMes && typeof parsed.porMes === 'object') ? { ...parsed.porMes } : {};
+  const prevSnap = JSON.stringify({ d: PROJ_REMOTE_CONFIG.diasUteis, m: PROJ_REMOTE_CONFIG.porMes });
+  const nextSnap = JSON.stringify({ d: nextDias, m: nextPorMes });
+
+  PROJ_REMOTE_CONFIG = {
+    diasUteis: nextDias,
+    porMes: nextPorMes,
+    updatedAt: parsed.updatedAt || '',
+    sha: sha || PROJ_REMOTE_CONFIG.sha || '',
+    loaded: true
+  };
+
+  if (reRenderIfProjection && state.tab === 'projection' && !PROJ_WD_DIRTY && prevSnap !== nextSnap) {
+    renderProjection(true);
+  }
+  return true;
+}
+
+async function saveProjWorkdaysToGitHub(explicitDays = null) {
+  if (!SESSION.isAdmin) {
+    setProjWorkdaysStatus('Somente o Administrador pode alterar e salvar no repositório.', 'error');
+    return false;
+  }
+  if (PROJ_WD_SAVING) return false;
+  if (!isGitHubConfigured()) {
+    setProjWorkdaysStatus('Conecte o GitHub em "Publicar" para salvar no repositório.', 'error');
+    showToast('Conecte o GitHub (em Compartilhar / Publicar) para salvar os Dias Úteis no repositório.', true);
+    if (typeof openShareModal === 'function') openShareModal(true);
+    return false;
+  }
+
+  const ym = state.projYm || getCurrentYmBR();
+  const rawCandidate = explicitDays
+    ?? document.getElementById('proj-hero-workdays-0a0')?.value
+    ?? document.getElementById('proj-hero-workdays-profit')?.value
+    ?? document.getElementById('proj-inp-workdays')?.value;
+  const parsed = parseInt(String(rawCandidate ?? '').replace(/[^\d]/g, ''), 10);
+  if (!isFinite(parsed) || parsed < 1) {
+    setProjWorkdaysStatus('Informe um número válido de dias úteis (1 a 31).', 'error');
+    return false;
+  }
+  const days = Math.min(31, Math.max(1, parsed));
+
+  PROJ_WD_SAVING = true;
+  document.querySelectorAll('.proj-wd-save-btn').forEach(b => { b.disabled = true; b.classList.add('opacity-60'); });
+  setProjWorkdaysStatus('Salvando...', 'saving');
+
+  const repo = normalizeGitHubRepo(GH_CONFIG.repo);
+  const branch = (GH_CONFIG.branch || 'main').trim() || 'main';
+  const token = GH_CONFIG.token;
+  const apiUrl = `https://api.github.com/repos/${repo}/contents/${PROJ_CONFIG_PATH}`;
+  const headers = {
+    'Authorization': 'Bearer ' + token,
+    'Accept': 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28'
+  };
+
+  try {
+    const fetchLatestFile = async () => {
+      const r = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}&_t=${Date.now()}`, { headers, cache: 'no-store' });
+      if (r.status === 404) return { sha: undefined, porMes: {} };
+      if (r.status === 401 || r.status === 403) {
+        throw new Error('Token sem permissão Contents (Read and write).');
+      }
+      if (!r.ok) throw new Error(`Falha ao ler configuração no GitHub (HTTP ${r.status}).`);
+      const j = await r.json();
+      let existingPorMes = {};
+      try {
+        const obj = JSON.parse(base64ToUtf8(j.content));
+        if (obj && obj.porMes && typeof obj.porMes === 'object') existingPorMes = { ...obj.porMes };
+      } catch {}
+      return { sha: j.sha, porMes: existingPorMes };
+    };
+
+    const putConfig = async (sha, porMesObj) => {
+      const payload = {
+        diasUteis: days,
+        porMes: { ...porMesObj, [ym]: days },
+        updatedAt: new Date().toISOString()
+      };
+      const jsonStr = JSON.stringify(payload, null, 2) + '\n';
+      const body = {
+        message: `Atualiza dias úteis da projeção (${fmtDreYmLabel(ym)}: ${days} dias)`,
+        content: utf8ToBase64(jsonStr),
+        branch
+      };
+      if (sha) body.sha = sha;
+      const res = await fetch(apiUrl, {
+        method: 'PUT',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      return { res, payload };
+    };
+
+    let latest = await fetchLatestFile();
+    let { res: putRes, payload } = await putConfig(latest.sha, latest.porMes);
+
+    if (putRes.status === 409 || putRes.status === 422) {
+      latest = await fetchLatestFile();
+      ({ res: putRes, payload } = await putConfig(latest.sha, latest.porMes));
+    }
+
+    if (!putRes.ok) {
+      let errMsg = `Erro ao gravar no GitHub (HTTP ${putRes.status}).`;
+      try {
+        const ej = await putRes.json();
+        if (putRes.status === 401 || putRes.status === 403) {
+          errMsg = 'Sem permissão de escrita (Contents → Read and write).';
+        } else if (ej && ej.message) {
+          errMsg = ej.message;
+        }
+      } catch {}
+      throw new Error(errMsg);
+    }
+
+    const resJson = await putRes.json();
+    PROJ_REMOTE_CONFIG = {
+      diasUteis: payload.diasUteis,
+      porMes: payload.porMes,
+      updatedAt: payload.updatedAt,
+      sha: resJson?.content?.sha || '',
+      loaded: true
+    };
+    if (PROJ_DATA) {
+      if (!PROJ_DATA.overrides) PROJ_DATA.overrides = {};
+      PROJ_DATA.overrides[ym] = { ...(PROJ_DATA.overrides[ym] || {}), workdays: days };
+    }
+    PROJ_WD_DIRTY = false;
+
+    ['proj-hero-workdays-0a0', 'proj-hero-workdays-profit', 'proj-inp-workdays'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = String(days);
+    });
+    const st = computeProjectionMonth(ym, { ...readProjLiveInputs(), workdays: days });
+    const el0 = document.getElementById('proj-hero-perday-0a0');
+    const elP = document.getElementById('proj-hero-perday-profit');
+    if (el0) el0.textContent = `${fmtBRL(st.gap0a0PerDay)}/dia`;
+    if (elP && st.gapProfitPerDay !== null) elP.textContent = `${fmtBRL(st.gapProfitPerDay)}/dia`;
+
+    setProjWorkdaysStatus('✓ Salvo no repositório', 'ok');
+    showToast(`✓ Dias úteis (${days}) salvos no repositório GitHub!`);
+    return true;
+  } catch (err) {
+    setProjWorkdaysStatus('Erro: ' + (err.message || 'Falha ao salvar no repositório.'), 'error');
+    showToast('Erro ao salvar Dias Úteis no GitHub: ' + (err.message || 'Tente novamente.'), true);
+    return false;
+  } finally {
+    PROJ_WD_SAVING = false;
+    document.querySelectorAll('.proj-wd-save-btn').forEach(b => { b.disabled = false; b.classList.remove('opacity-60'); });
+  }
+}
+
 function getProjEffectiveInputs(ym, liveOverride = null) {
   const baseline = getDreBaselineForProjection();
   const m = PROJ_DATA?.monthly?.[ym] || {
@@ -6227,10 +6471,7 @@ function getProjEffectiveInputs(ym, liveOverride = null) {
 
   const defaultFixed = Math.round(Math.max(baseline.avgOpenDoors, m.despOd || 0) * 100) / 100;
   const defaultWorkdays = countProjWorkdays(ym);
-  const localWorkdaysRaw = safeStorageGet('clinica_proj_workdays_' + ym);
-  const localWorkdays = (localWorkdaysRaw !== null && localWorkdaysRaw !== '' && isFinite(Number(localWorkdaysRaw)) && Number(localWorkdaysRaw) >= 1)
-    ? Math.min(31, Math.round(Number(localWorkdaysRaw)))
-    : null;
+  const remoteWorkdays = getRemoteWorkdaysForMonth(ym);
 
   const pickNum = (liveVal, savedVal, fallback) => {
     if (liveVal !== undefined && liveVal !== null && liveVal !== '' && isFinite(Number(liveVal))) return Number(liveVal);
@@ -6246,7 +6487,7 @@ function getProjEffectiveInputs(ym, liveOverride = null) {
     extraPlanos: Math.max(0, pickNum(liveOverride?.extraPlanos, savedOv.extraPlanos, 0)),
     varAndDedPct: Math.min(85, Math.max(0, pickNum(liveOverride?.varAndDedPct, savedOv.varAndDedPct ?? cfg.varAndDedPct, baseline.varAndDedPct))),
     boletoRiskPct: Math.min(100, Math.max(0, pickNum(liveOverride?.boletoRiskPct, savedOv.boletoRiskPct ?? cfg.boletoRiskPct, 0))),
-    workdays: Math.min(31, Math.max(1, Math.round(pickNum(liveOverride?.workdays, localWorkdays ?? savedOv.workdays, defaultWorkdays)))),
+    workdays: Math.min(31, Math.max(1, Math.round(pickNum(liveOverride?.workdays, remoteWorkdays ?? savedOv.workdays, defaultWorkdays)))),
     targetMarginPct: Math.min(50, Math.max(1, Number(state.projTargetMargin) || cfg.targetMarginPct || 20)),
     calcMode: state.projCalcMode || cfg.calcMode || 'accounting',
     defaultFixed,
@@ -6327,6 +6568,7 @@ function fmtProjMonthFull(ym) {
 
 function selectProjMonth(ym) {
   state.projYm = ym;
+  PROJ_WD_DIRTY = false;
   renderProjection(true);
 }
 
@@ -6373,19 +6615,23 @@ function onProjLiveInput() {
 }
 
 function onProjWorkdaysInlineInput(rawVal, source) {
+  if (!SESSION.isAdmin) return;
   const ym = state.projYm || getCurrentYmBR();
   const parsed = parseInt(String(rawVal ?? '').replace(/[^\d]/g, ''), 10);
   const el0 = document.getElementById('proj-hero-perday-0a0');
   const elP = document.getElementById('proj-hero-perday-profit');
 
   if (!isFinite(parsed) || parsed < 1) {
+    PROJ_WD_DIRTY = true;
     if (el0) el0.textContent = '—';
     if (elP) elP.textContent = '—';
+    setProjWorkdaysStatus('Digite um valor de 1 a 31 dias úteis', 'dirty');
     return;
   }
 
   const days = Math.min(31, Math.max(1, parsed));
-  safeStorageSet('clinica_proj_workdays_' + ym, String(days));
+  const savedRemote = getRemoteWorkdaysForMonth(ym);
+  PROJ_WD_DIRTY = (savedRemote === null || savedRemote !== days);
 
   const syncTarget = (id, skip) => {
     if (skip) return;
@@ -6399,9 +6645,16 @@ function onProjWorkdaysInlineInput(rawVal, source) {
   const st = computeProjectionMonth(ym, { ...readProjLiveInputs(), workdays: days });
   if (el0) el0.textContent = `${fmtBRL(st.gap0a0PerDay)}/dia`;
   if (elP && st.gapProfitPerDay !== null) elP.textContent = `${fmtBRL(st.gapProfitPerDay)}/dia`;
+
+  if (PROJ_WD_DIRTY) {
+    setProjWorkdaysStatus('Alterado — clique em Salvar para gravar no GitHub', 'dirty');
+  } else {
+    setProjWorkdaysStatus('✓ Salvo no repositório', 'ok');
+  }
 }
 
 function onProjWorkdaysInlineBlur(inputEl, source) {
+  if (!SESSION.isAdmin) return;
   const ym = state.projYm || getCurrentYmBR();
   const parsed = parseInt(String(inputEl?.value ?? '').replace(/[^\d]/g, ''), 10);
   const fallback = getProjEffectiveInputs(ym).workdays;
@@ -6443,8 +6696,10 @@ async function saveProjAdjustments(notify = true) {
     boletoRiskPct: parsedBoletoRisk,
     workdays: parsedWorkdays
   };
-  safeStorageSet('clinica_proj_workdays_' + ym, String(parsedWorkdays));
   await markUnpublishedChanges();
+  if (isGitHubConfigured() && PROJ_WD_DIRTY) {
+    await saveProjWorkdaysToGitHub(parsedWorkdays);
+  }
   renderProjection(false);
   if (notify) {
     showToast(`✓ Ajustes de ${fmtProjMonthFull(ym)} salvos! Clique em "Publicar no GitHub" para gravar online.`);
@@ -6457,7 +6712,7 @@ async function resetProjMonthOverrides() {
   if (PROJ_DATA && PROJ_DATA.overrides && PROJ_DATA.overrides[ym]) {
     delete PROJ_DATA.overrides[ym];
   }
-  try { localStorage.removeItem('clinica_proj_workdays_' + ym); } catch {}
+  PROJ_WD_DIRTY = false;
   if (PROJ_DATA && PROJ_DATA.config) {
     delete PROJ_DATA.config.varAndDedPct;
     PROJ_DATA.config.boletoRiskPct = 0;
@@ -6470,6 +6725,12 @@ async function resetProjMonthOverrides() {
 function renderProjectionVisuals(liveOverride = null) {
   const ym = state.projYm || getCurrentYmBR();
   const st = computeProjectionMonth(ym, liveOverride);
+  const canEditWd = Boolean(SESSION.isAdmin);
+  const initialWdStatus = PROJ_WD_DIRTY
+    ? { msg: 'Alterado — clique em Salvar para gravar no GitHub', cls: 'text-amber-700 font-medium' }
+    : (PROJ_REMOTE_CONFIG.loaded
+        ? { msg: '✓ Salvo no repositório', cls: 'text-emerald-700' }
+        : { msg: '', cls: 'text-[var(--muted-foreground)]' });
 
   // Mode toggle buttons & explanation
   const btnAcc = document.getElementById('proj-mode-accounting');
@@ -6493,22 +6754,30 @@ function renderProjectionVisuals(liveOverride = null) {
   if (heroEl) {
     const gap0Html = st.gap0a0 <= 0.01
       ? `<div class="rounded-lg bg-emerald-50 border border-emerald-300 px-3 py-2 text-emerald-800 font-semibold">✓ Meta do 0 a 0 já atingida! Sobra prevista: ${fmtBRL(st.surplus0a0)}</div>`
-      : `<div class="rounded-lg px-3 py-2 space-y-1.5" style="background:rgba(249,231,159,0.45); border:1px solid #DFC45E; color:#7A5F0A">
-           <div class="font-bold tabular-nums">Falta vender: ${fmtBRL(st.gap0a0)}</div>
-           <div class="flex flex-wrap items-center justify-between gap-2 tabular-nums">
-             <div class="inline-flex items-center gap-1.5">
-               <label for="proj-hero-workdays-0a0">Meta diária</label>
-               <input id="proj-hero-workdays-0a0" type="number" inputmode="numeric" step="1" min="1" max="31" value="${st.workdays}"
-                 title="Editar quantidade de dias úteis"
-                 oninput="onProjWorkdaysInlineInput(this.value, '0a0')"
-                 onblur="onProjWorkdaysInlineBlur(this, '0a0')"
-                 class="w-14 rounded-md border bg-[var(--card)] px-1.5 py-0.5 text-center font-bold tabular-nums text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]"
-                 style="border-color:#DFC45E" />
-               <span>dias úteis:</span>
-             </div>
-             <strong id="proj-hero-perday-0a0" class="tabular-nums">${fmtBRL(st.gap0a0PerDay)}/dia</strong>
-           </div>
-         </div>`;
+      : (canEditWd
+          ? `<div class="rounded-lg px-3 py-2 space-y-1.5" style="background:rgba(249,231,159,0.45); border:1px solid #DFC45E; color:#7A5F0A">
+               <div class="font-bold tabular-nums">Falta vender: ${fmtBRL(st.gap0a0)}</div>
+               <div class="flex flex-wrap items-center justify-between gap-2 tabular-nums">
+                 <div class="inline-flex items-center gap-1.5">
+                   <label for="proj-hero-workdays-0a0">Meta diária</label>
+                   <input id="proj-hero-workdays-0a0" type="number" inputmode="numeric" step="1" min="1" max="31" value="${st.workdays}"
+                     title="Editar quantidade de dias úteis"
+                     oninput="onProjWorkdaysInlineInput(this.value, '0a0')"
+                     onblur="onProjWorkdaysInlineBlur(this, '0a0')"
+                     onkeydown="if(event.key==='Enter'){event.preventDefault();saveProjWorkdaysToGitHub();}"
+                     class="w-14 rounded-md border bg-[var(--card)] px-1.5 py-0.5 text-center font-bold tabular-nums text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]"
+                     style="border-color:#DFC45E" />
+                   <span>dias úteis:</span>
+                   <button type="button" onclick="saveProjWorkdaysToGitHub()" class="proj-wd-save-btn rounded-md border px-2 py-0.5 font-semibold bg-[var(--card)] text-[var(--foreground)] hover:border-[var(--primary)] transition cursor-pointer" style="border-color:#DFC45E">Salvar</button>
+                 </div>
+                 <strong id="proj-hero-perday-0a0" class="tabular-nums">${fmtBRL(st.gap0a0PerDay)}/dia</strong>
+               </div>
+               <div id="proj-wd-status-0a0" class="text-[11px] ${initialWdStatus.cls}">${escHtml(initialWdStatus.msg)}</div>
+             </div>`
+          : `<div class="rounded-lg px-3 py-2 space-y-0.5" style="background:rgba(249,231,159,0.45); border:1px solid #DFC45E; color:#7A5F0A">
+               <div class="font-bold tabular-nums">Falta vender: ${fmtBRL(st.gap0a0)}</div>
+               <div class="tabular-nums">Meta diária (${st.workdays} dias úteis): <strong id="proj-hero-perday-0a0">${fmtBRL(st.gap0a0PerDay)}/dia</strong></div>
+             </div>`);
 
     let profitCardBody = '';
     if (!st.marginAchievable) {
@@ -6521,22 +6790,30 @@ function renderProjectionVisuals(liveOverride = null) {
     } else {
       const gapProfHtml = st.gapProfit <= 0.01
         ? `<div class="rounded-lg bg-emerald-50 border border-emerald-300 px-3 py-2 text-emerald-800 font-semibold">✓ Meta de ${st.targetMarginPct}% já atingida!</div>`
-        : `<div class="rounded-lg px-3 py-2 space-y-1.5" style="background:rgba(124,58,237,0.10); border:1px solid rgba(124,58,237,0.35); color:#6D28D9">
-             <div class="font-bold tabular-nums">Falta vender: ${fmtBRL(st.gapProfit)}</div>
-             <div class="flex flex-wrap items-center justify-between gap-2 tabular-nums">
-               <div class="inline-flex items-center gap-1.5">
-                 <label for="proj-hero-workdays-profit">Meta diária</label>
-                 <input id="proj-hero-workdays-profit" type="number" inputmode="numeric" step="1" min="1" max="31" value="${st.workdays}"
-                   title="Editar quantidade de dias úteis"
-                   oninput="onProjWorkdaysInlineInput(this.value, 'profit')"
-                   onblur="onProjWorkdaysInlineBlur(this, 'profit')"
-                   class="w-14 rounded-md border bg-[var(--card)] px-1.5 py-0.5 text-center font-bold tabular-nums text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]"
-                   style="border-color:rgba(124,58,237,0.45)" />
-                 <span>dias úteis:</span>
-               </div>
-               <strong id="proj-hero-perday-profit" class="tabular-nums">${fmtBRL(st.gapProfitPerDay)}/dia</strong>
-             </div>
-           </div>`;
+        : (canEditWd
+            ? `<div class="rounded-lg px-3 py-2 space-y-1.5" style="background:rgba(124,58,237,0.10); border:1px solid rgba(124,58,237,0.35); color:#6D28D9">
+                 <div class="font-bold tabular-nums">Falta vender: ${fmtBRL(st.gapProfit)}</div>
+                 <div class="flex flex-wrap items-center justify-between gap-2 tabular-nums">
+                   <div class="inline-flex items-center gap-1.5">
+                     <label for="proj-hero-workdays-profit">Meta diária</label>
+                     <input id="proj-hero-workdays-profit" type="number" inputmode="numeric" step="1" min="1" max="31" value="${st.workdays}"
+                       title="Editar quantidade de dias úteis"
+                       oninput="onProjWorkdaysInlineInput(this.value, 'profit')"
+                       onblur="onProjWorkdaysInlineBlur(this, 'profit')"
+                       onkeydown="if(event.key==='Enter'){event.preventDefault();saveProjWorkdaysToGitHub();}"
+                       class="w-14 rounded-md border bg-[var(--card)] px-1.5 py-0.5 text-center font-bold tabular-nums text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]"
+                       style="border-color:rgba(124,58,237,0.45)" />
+                     <span>dias úteis:</span>
+                     <button type="button" onclick="saveProjWorkdaysToGitHub()" class="proj-wd-save-btn rounded-md border px-2 py-0.5 font-semibold bg-[var(--card)] text-[var(--foreground)] hover:border-[var(--primary)] transition cursor-pointer" style="border-color:rgba(124,58,237,0.45)">Salvar</button>
+                   </div>
+                   <strong id="proj-hero-perday-profit" class="tabular-nums">${fmtBRL(st.gapProfitPerDay)}/dia</strong>
+                 </div>
+                 <div id="proj-wd-status-profit" class="text-[11px] ${initialWdStatus.cls}">${escHtml(initialWdStatus.msg)}</div>
+               </div>`
+            : `<div class="rounded-lg px-3 py-2 space-y-0.5" style="background:rgba(124,58,237,0.10); border:1px solid rgba(124,58,237,0.35); color:#6D28D9">
+                 <div class="font-bold tabular-nums">Falta vender: ${fmtBRL(st.gapProfit)}</div>
+                 <div class="tabular-nums">Meta diária (${st.workdays} dias úteis): <strong id="proj-hero-perday-profit">${fmtBRL(st.gapProfitPerDay)}/dia</strong></div>
+               </div>`);
 
       profitCardBody = `
         <div class="kpi-number font-bold tabular-nums text-[var(--purple-dark)]">${fmtBRL(st.targetProfitRev)}</div>
@@ -6765,13 +7042,11 @@ function renderProjection(syncInputs = true) {
     setVal('proj-inp-var-pct', Math.round(inp.varAndDedPct * 10) / 10);
     setVal('proj-inp-boleto-risk', Math.round(inp.boletoRiskPct));
     setVal('proj-inp-workdays', inp.workdays);
-    // Non-admin read-only inputs (keep workdays editable for live Meta Diária simulation)
-    ['proj-inp-fixed','proj-inp-extra-exp','proj-inp-planos','proj-inp-var-pct','proj-inp-boleto-risk'].forEach(id => {
+    // Somente Admin pode editar premissas e gravar Dias Úteis no repositório (leitura para demais logins)
+    ['proj-inp-fixed','proj-inp-extra-exp','proj-inp-planos','proj-inp-var-pct','proj-inp-boleto-risk','proj-inp-workdays'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.disabled = !SESSION.isAdmin;
     });
-    const wdEl = document.getElementById('proj-inp-workdays');
-    if (wdEl) wdEl.disabled = false;
   }
 
   renderProjectionVisuals(null);
@@ -9171,6 +9446,9 @@ async function finishSessionBoot(compact, remember, savedCreds) {
     renderChrome();
   }
   switchTab(state.tab);
+  if (typeof loadProjRemoteConfig === 'function') {
+    loadProjRemoteConfig(true);
+  }
 }
 
 async function unlockSession(username, password, remember = false) {
