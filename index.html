@@ -1479,6 +1479,7 @@
                 <div class="space-y-1">
                   <label class="block text-[11px] font-medium text-[var(--muted-foreground)]">Base de cálculo da comissão</label>
                   <select id="ue-comm-base" onchange="updateUserEditorPreview()" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-2 text-xs text-[var(--foreground)] cursor-pointer">
+                    <option value="vf_white_pay">Azuis (Valor Fechado) + Brancas (Créd: Fechado • Déb/Din/Pix: Pago)</option>
                     <option value="vp">Valor Pago — Caixa efetivamente recebido (evita dupla contagem)</option>
                     <option value="bruto">Valor Bruto — Pago + A Receber (Total do lançamento)</option>
                     <option value="liq">Valor Líquido — Pós-taxas de maquininha</option>
@@ -1771,6 +1772,7 @@ const ROLE_META = {
 };
 
 const COMM_BASE_LABELS = {
+  vf_white_pay: 'Azuis (Valor Fechado) + Brancas (Créd: Fechado • Déb/Din/Pix: Pago)',
   vp: 'Valor Pago (Caixa Bruto)',
   bruto: 'Valor Bruto (Pago + A Receber)',
   liq: 'Valor Líquido (Pós-taxas)',
@@ -1787,9 +1789,55 @@ function parseRateInput(val) {
   return isFinite(n) && n >= 0 ? Math.min(100, Math.round(n * 10000) / 10000) : 0;
 }
 
+function parsePtBrMoneyInput(raw) {
+  let s = String(raw ?? '').replace(/R\$/gi, '').replace(/\s+/g, '').trim();
+  if (!s) return 0;
+  const hasComma = s.includes(',');
+  const hasDot = s.includes('.');
+  if (hasComma && hasDot) {
+    s = s.replace(/\./g, '').replace(',', '.');
+  } else if (hasComma) {
+    s = s.replace(',', '.');
+  } else if (hasDot && /^\d{1,3}(\.\d{3})+$/.test(s)) {
+    s = s.replace(/\./g, '');
+  }
+  const n = parseFloat(s.replace(/[^0-9.]/g, ''));
+  return isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
+}
+
 function fmtRate(v) {
   const n = Number(v) || 0;
   return n.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 3 }) + '%';
+}
+
+function isStaffSimpleCommissionProfile(profile) {
+  if (!profile || profile.role === 'admin') return false;
+  const nm = normText(profile.name);
+  const un = normText(profile.username);
+  return profile.role === 'recepcao'
+    || profile.role === 'asb'
+    || nm.includes('monique')
+    || nm.includes('paula')
+    || un.includes('monique')
+    || un.includes('paula');
+}
+
+function getEffectiveCommissionConfig(profile) {
+  const raw = profile?.commission || { enabled: false, rate: 0, base: 'vp' };
+  if (!isStaffSimpleCommissionProfile(profile)) return raw;
+  const nm = normText(profile?.name);
+  const un = normText(profile?.username);
+  let defaultRate = profile.role === 'asb' ? 0.3 : 0.5;
+  if (nm.includes('monique') || un.includes('monique')) defaultRate = 0.5;
+  else if (nm.includes('paula') || un.includes('paula')) defaultRate = 0.3;
+  const isAlreadyNew = raw.base === 'vf_white_pay';
+  const rate = (isAlreadyNew && Number(raw.rate) > 0) ? Number(raw.rate) : defaultRate;
+  return {
+    ...raw,
+    enabled: isAlreadyNew ? Boolean(raw.enabled) : true,
+    rate,
+    base: 'vf_white_pay'
+  };
 }
 
 function makeDefaultPermissions(role) {
@@ -1809,16 +1857,16 @@ function makeDefaultPermissions(role) {
   }
   if (role === 'recepcao') {
     return {
-      tabs: { overview: true, commissions: true, compare: false, dre: false, projection: false, records: true, schedule: false },
-      sections: { kpis: true, composition: true, evolution: true, byDentist: false, byPayment: true, byOrigin: false, byClosedBy: true },
-      metrics: { showBruto: true, showLiquido: false, showPatientNames: true, allowCsv: false, allowShareSummary: false }
+      tabs: { overview: false, commissions: true, compare: false, dre: false, projection: false, records: false, schedule: false },
+      sections: { kpis: false, composition: false, evolution: false, byDentist: false, byPayment: false, byOrigin: false, byClosedBy: false },
+      metrics: { showBruto: true, showLiquido: false, showPatientNames: false, allowCsv: false, allowShareSummary: false }
     };
   }
   // asb
   return {
-    tabs: { overview: true, commissions: true, compare: false, dre: false, projection: false, records: true, schedule: false },
-    sections: { kpis: true, composition: false, evolution: true, byDentist: false, byPayment: false, byOrigin: false, byClosedBy: false },
-    metrics: { showBruto: true, showLiquido: false, showPatientNames: true, allowCsv: false, allowShareSummary: false }
+    tabs: { overview: false, commissions: true, compare: false, dre: false, projection: false, records: false, schedule: false },
+    sections: { kpis: false, composition: false, evolution: false, byDentist: false, byPayment: false, byOrigin: false, byClosedBy: false },
+    metrics: { showBruto: true, showLiquido: false, showPatientNames: false, allowCsv: false, allowShareSummary: false }
   };
 }
 
@@ -1839,7 +1887,7 @@ function makeDefaultUserByRole(role) {
     commission: {
       enabled: true,
       rate: role === 'recepcao' ? 0.5 : (role === 'asb' ? 0.3 : 0),
-      base: 'vp'
+      base: isStaffComm ? 'vf_white_pay' : 'vp'
     },
     permissions: makeDefaultPermissions(role)
   };
@@ -1887,7 +1935,7 @@ function getEffectivePerms() {
 
 function getScopeSummaryLabel(scope) {
   if (!scope || scope.mode === 'all') return 'Clínica inteira';
-  if (scope.mode === 'blue_white_boleto' || scope.mode === 'blue_white') return 'Azuis + Brancas + Planos (sem Amarelas)';
+  if (scope.mode === 'blue_white_boleto' || scope.mode === 'blue_white') return 'Azuis + Brancas (sem Amarelas)';
   if (scope.mode === 'dentist') {
     const list = scope.dentists || [];
     return list.length ? 'Dentista: ' + list.join(', ') : 'Nenhum dentista selecionado';
@@ -1917,6 +1965,16 @@ function recordMatchesScope(r, scope) {
 }
 
 function getCommissionBaseValue(r, baseMode) {
+  if (baseMode === 'vf_white_pay') {
+    if (r.color === 'B') return Number(r.vf) || 0;
+    if (r.color === 'W') {
+      const pNorm = normText(r.payment);
+      if (pNorm.includes('credit')) return Number(r.vf) || 0;
+      if (pNorm.includes('debit') || pNorm.includes('dinheir') || pNorm.includes('pix')) return Number(r.vp) || 0;
+      return 0;
+    }
+    return 0;
+  }
   if (baseMode === 'bruto') return r.bruto;
   if (baseMode === 'liq') return r.liq;
   if (baseMode === 'vf_vp') return r.color === 'B' ? (r.vf > 0 ? r.vf : r.bruto) : r.vp;
@@ -1926,24 +1984,45 @@ function getCommissionBaseValue(r, baseMode) {
 function computeCommissionStats(rows, commCfg) {
   const rate = Number(commCfg?.rate) || 0;
   const baseMode = commCfg?.base || 'vp';
-  let totalBase = 0, blueBase = 0, blueCnt = 0, whiteBase = 0, whiteCnt = 0, planosBase = 0, planosCnt = 0, otherBase = 0, otherCnt = 0;
+  let totalBase = 0, blueBase = 0, blueCnt = 0, whiteBase = 0, whiteCnt = 0;
+  let whiteCreditBase = 0, whiteCreditCnt = 0, whiteCashBase = 0, whiteCashCnt = 0;
+  let planosBase = 0, planosCnt = 0, otherBase = 0, otherCnt = 0;
   for (const r of rows) {
     const b = getCommissionBaseValue(r, baseMode);
     totalBase += b;
+    if (baseMode === 'vf_white_pay') {
+      if (r.color === 'B') {
+        blueBase += b;
+        if (b > 0) blueCnt++;
+      } else if (r.color === 'W') {
+        const pNorm = normText(r.payment);
+        if (pNorm.includes('credit')) {
+          whiteCreditBase += b;
+          if (b > 0) { whiteCreditCnt++; whiteCnt++; }
+        } else if (pNorm.includes('debit') || pNorm.includes('dinheir') || pNorm.includes('pix')) {
+          whiteCashBase += b;
+          if (b > 0) { whiteCashCnt++; whiteCnt++; }
+        }
+        whiteBase += b;
+      }
+      continue;
+    }
     if (r.color === 'B') { blueBase += b; blueCnt++; }
     else if (r.color === 'W') { whiteBase += b; whiteCnt++; }
     else if (r.color === 'P') { planosBase += b; planosCnt++; }
     else { otherBase += b; otherCnt++; }
   }
   const factor = rate / 100;
+  const count = baseMode === 'vf_white_pay' ? (blueCnt + whiteCnt) : rows.length;
   return {
     rate,
     baseMode,
-    count: rows.length,
+    count,
     totalBase,
     totalComm: totalBase * factor,
     blueBase, blueCnt, blueComm: blueBase * factor,
     whiteBase, whiteCnt, whiteComm: whiteBase * factor,
+    whiteCreditBase, whiteCreditCnt, whiteCashBase, whiteCashCnt,
     planosBase, planosCnt, planosComm: planosBase * factor,
     otherBase, otherCnt, otherComm: otherBase * factor
   };
@@ -2625,6 +2704,8 @@ function onCompositionPeriodChange(val) {
 
 function getAllowedTabs() {
   if (SESSION.isAdmin) return ['overview', 'commissions', 'compare', 'dre', 'projection', 'records', 'schedule'];
+  const prof = getEffectiveProfile();
+  if (isStaffSimpleCommissionProfile(prof)) return ['commissions'];
   const t = getEffectivePerms().tabs || {};
   const list = [];
   if (t.overview) list.push('overview');
@@ -2689,6 +2770,7 @@ function setEvoGran(g) { state.evoGran = g; renderOverview(); }
 function setCompareWindow(w) { state.compareWindow = w; renderCompare(); }
 
 function toggleMobileFilters() {
+  if (!SESSION.isAdmin && isStaffSimpleCommissionProfile(getEffectiveProfile())) return;
   state.mobileFiltersOpen = !state.mobileFiltersOpen;
   const sf = document.getElementById('secondary-filters');
   sf.classList.toggle('hidden', !state.mobileFiltersOpen);
@@ -2724,6 +2806,7 @@ function applySessionVisibility() {
   const perms = getEffectivePerms();
   const roleInfo = ROLE_META[profile.role] || ROLE_META.admin;
   const scope = profile.scope || { mode: 'all', dentists: [], closedBy: [] };
+  const isStaffSimple = !SESSION.isAdmin && isStaffSimpleCommissionProfile(profile);
 
   // Impersonation banner
   const impBanner = document.getElementById('impersonation-banner');
@@ -2731,7 +2814,8 @@ function applySessionVisibility() {
     if (SESSION.impersonatingUser) {
       const u = SESSION.impersonatingUser;
       const rLbl = (ROLE_META[u.role] || {}).label || u.role;
-      const cTxt = u.commission?.enabled ? ` • Comissão ${fmtRate(u.commission.rate)}` : '';
+      const effComm = getEffectiveCommissionConfig(u);
+      const cTxt = effComm?.enabled ? ` • Comissão ${fmtRate(effComm.rate)}` : '';
       document.getElementById('impersonation-text').innerHTML =
         `Pré-visualizando exatamente como <strong>${escHtml(u.name)}</strong> (${rLbl}${cTxt} • ${escHtml(getScopeSummaryLabel(u.scope))})`;
       impBanner.classList.remove('hidden');
@@ -2771,7 +2855,7 @@ function applySessionVisibility() {
   const shareBtn = document.getElementById('btn-share-modal');
   const shareLbl = document.getElementById('btn-share-label');
   if (shareBtn) {
-    const canShare = SESSION.isAdmin || Boolean(perms.metrics?.allowShareSummary);
+    const canShare = SESSION.isAdmin || (!isStaffSimple && Boolean(perms.metrics?.allowShareSummary));
     shareBtn.classList.toggle('hidden', !canShare);
   }
   if (shareLbl) {
@@ -2785,7 +2869,7 @@ function applySessionVisibility() {
   });
 
   // Metric toggles (Bruto / Líquido)
-  const canToggleMetric = Boolean(perms.metrics?.showBruto && perms.metrics?.showLiquido);
+  const canToggleMetric = !isStaffSimple && Boolean(perms.metrics?.showBruto && perms.metrics?.showLiquido);
   const mWrap = document.getElementById('metric-toggle-wrap');
   const mWrapSm = document.getElementById('metric-toggle-sm-wrap');
   if (mWrap) mWrap.classList.toggle('md:flex', canToggleMetric && state.tab !== 'dre' && state.tab !== 'projection' && state.tab !== 'schedule');
@@ -2793,6 +2877,41 @@ function applySessionVisibility() {
   if (!perms.metrics?.showLiquido && state.metricMode === 'liquido') state.metricMode = 'bruto';
   if (!perms.metrics?.showBruto && perms.metrics?.showLiquido && state.metricMode === 'bruto') state.metricMode = 'liquido';
   if (!perms.metrics?.showLiquido && state.evoMode === 'bruto_liq') state.evoMode = 'type';
+
+  // Simplified staff commission profile (Monique / Paula): keep ONLY period filter row!
+  const secFilters = document.getElementById('secondary-filters');
+  const btnMobFilters = document.getElementById('btn-mobile-filters');
+  const chipsEl = document.getElementById('active-chips');
+  if (isStaffSimple) {
+    state.dentists.clear();
+    state.payments.clear();
+    state.origins.clear();
+    state.closedBy.clear();
+    state.typeFilter = 'all';
+    state.mobileFiltersOpen = false;
+    if (secFilters) {
+      secFilters.classList.add('hidden');
+      secFilters.classList.remove('sm:flex', 'flex');
+    }
+    if (btnMobFilters) {
+      btnMobFilters.classList.add('hidden');
+      btnMobFilters.classList.remove('sm:hidden');
+    }
+    if (chipsEl) {
+      chipsEl.classList.add('hidden');
+      chipsEl.innerHTML = '';
+    }
+  } else {
+    if (secFilters) {
+      secFilters.classList.add('sm:flex');
+      secFilters.classList.toggle('hidden', !state.mobileFiltersOpen);
+      secFilters.classList.toggle('flex', state.mobileFiltersOpen);
+    }
+    if (btnMobFilters) {
+      btnMobFilters.classList.remove('hidden');
+      btnMobFilters.classList.add('sm:hidden');
+    }
+  }
 
   // Hide locked dimensional filters
   const hideDentistFilter = !SESSION.isAdmin && scope.mode === 'dentist' && (scope.dentists || []).length <= 1;
@@ -2802,7 +2921,7 @@ function applySessionVisibility() {
   if (msDent) msDent.classList.toggle('hidden', hideDentistFilter);
   if (msClosed) msClosed.classList.toggle('hidden', hideClosedByFilter);
 
-  // Sale type quick buttons adapted for blue+white+planos scope (excludes only yellow)
+  // Sale type quick buttons adapted for blue+white scope (excludes only yellow)
   const isBwb = !SESSION.isAdmin && (scope.mode === 'blue_white_boleto' || scope.mode === 'blue_white');
   const btnPlanos = document.getElementById('type-btn-planos');
   const prevLbl = document.getElementById('type-prev-label');
@@ -2813,17 +2932,24 @@ function applySessionVisibility() {
 function renderChrome() {
   applySessionVisibility();
   const profile = getEffectiveProfile();
+  const isStaffSimple = !SESSION.isAdmin && isStaffSimpleCommissionProfile(profile);
   const sub = document.getElementById('header-subtitle');
   if (sub) {
-    const scopeTxt = SESSION.isAdmin
-      ? `${ALL_RECORDS.length.toLocaleString('pt-BR')} lançamentos (2024–2026)`
-      : `${getScopeSummaryLabel(profile.scope)} • ${ALL_RECORDS.length.toLocaleString('pt-BR')} lançamentos liberados`;
-    sub.textContent = `Atualizado até ${fmtDateBR(META.maxDate)} • ${scopeTxt}`;
+    if (isStaffSimple) {
+      sub.textContent = `Atualizado até ${fmtDateBR(META.maxDate)} • Painel de Comissões`;
+    } else {
+      const scopeTxt = SESSION.isAdmin
+        ? `${ALL_RECORDS.length.toLocaleString('pt-BR')} lançamentos (2024–2026)`
+        : `${getScopeSummaryLabel(profile.scope)} • ${ALL_RECORDS.length.toLocaleString('pt-BR')} lançamentos liberados`;
+      sub.textContent = `Atualizado até ${fmtDateBR(META.maxDate)} • ${scopeTxt}`;
+    }
   }
 
   // Sync period dropdown
   const pSel = document.getElementById('period-preset-select');
   if (pSel) pSel.value = state.preset || 'today';
+
+  if (isStaffSimple) return;
 
   // Type filter buttons
   document.querySelectorAll('.type-btn').forEach(b => {
@@ -3479,6 +3605,60 @@ function renderCommissionsChartSVG(rows, commCfg) {
   return `<svg viewBox="0 0 ${W} ${H}" class="w-full min-w-[520px] h-auto select-none">${gridSvg}${barsSvg}</svg>`;
 }
 
+let STAFF_GOAL_CTX = { storageKey: '', totalBase: 0, rate: 0 };
+
+function buildStaffGoalOutputHtml(goalRaw, totalBase, rate) {
+  const goalVal = parsePtBrMoneyInput(goalRaw);
+  const factor = (Number(rate) || 0) / 100;
+  if (goalVal <= 0 || factor <= 0) {
+    return `
+      <div class="rounded-lg border border-dashed border-[var(--border)] bg-[var(--background)]/60 p-3 text-[var(--muted-foreground)] leading-relaxed">
+        Digite acima quanto você deseja ganhar de comissão para calcular automaticamente o volume de vendas necessário.
+      </div>
+    `;
+  }
+  const vendasNecessarias = goalVal / factor;
+  const faltaVender = Math.max(0, vendasNecessarias - totalBase);
+  const pct = vendasNecessarias > 0 ? Math.min(100, (totalBase / vendasNecessarias) * 100) : 0;
+  const atingida = faltaVender <= 0.009;
+  const barColor = atingida ? '#059669' : '#66CDAA';
+
+  return `
+    <div class="rounded-lg border border-[var(--border)] bg-[var(--background)]/65 p-3 space-y-2.5">
+      <div class="flex items-baseline justify-between gap-2">
+        <span class="text-[var(--muted-foreground)]">Vendas necessárias</span>
+        <strong class="font-bold tabular-nums text-[var(--foreground)]">${fmtBRL(vendasNecessarias)}</strong>
+      </div>
+      <div class="flex items-baseline justify-between gap-2 pt-2 border-t border-[var(--border)]/70">
+        <span class="text-[var(--muted-foreground)]">Falta vender</span>
+        ${atingida
+          ? `<span class="inline-flex items-center gap-1 rounded-full delta-up px-2 py-0.5 font-semibold">✓ Meta atingida!</span>`
+          : `<strong class="font-bold tabular-nums" style="color:#7A5F0A;">${fmtBRL(faltaVender)}</strong>`
+        }
+      </div>
+      <div class="space-y-1 pt-0.5">
+        <div class="h-2 w-full rounded-full bg-[var(--border)]/80 overflow-hidden">
+          <div class="h-full rounded-full transition-all duration-200" style="width:${pct.toFixed(1)}%; background:${barColor};"></div>
+        </div>
+        <div class="flex items-center justify-between text-[11px] text-[var(--muted-foreground)] tabular-nums">
+          <span>${pct.toFixed(1).replace('.', ',')}% da meta atual</span>
+          <span>${fmtBRL(goalVal)} ÷ ${fmtRate(rate)}</span>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function onStaffGoalInput(val) {
+  if (STAFF_GOAL_CTX.storageKey) {
+    safeStorageSet(STAFF_GOAL_CTX.storageKey, String(val || ''));
+  }
+  const out = document.getElementById('staff-goal-output');
+  if (out) {
+    out.innerHTML = buildStaffGoalOutputHtml(val, STAFF_GOAL_CTX.totalBase, STAFF_GOAL_CTX.rate);
+  }
+}
+
 function renderCommissions() {
   const container = document.getElementById('commissions-content');
   if (!container) return;
@@ -3511,12 +3691,12 @@ function renderCommissions() {
               <p class="text-[var(--muted-foreground)]">Cada profissional acessa apenas os lançamentos no seu nome, com métricas e percentual escolhidos por você.</p>
             </div>
             <div class="rounded-xl border border-[var(--border)] bg-[var(--background)]/60 p-4 space-y-1">
-              <div class="font-semibold flex items-center gap-1.5"><span class="badge-role-recepcao rounded-full px-2 py-0.5 text-[10px]">Recepção</span> Sem Amarelas</div>
-              <p class="text-[var(--muted-foreground)]">Inclui linhas azuis, brancas e "Planos" (convênios), excluindo apenas as linhas amarelas, com comissão automática.</p>
+              <div class="font-semibold flex items-center gap-1.5"><span class="badge-role-recepcao rounded-full px-2 py-0.5 text-[10px]">Recepção</span> Azuis + Brancas</div>
+              <p class="text-[var(--muted-foreground)]">Soma linhas azuis (Valor Fechado) e brancas (Crédito: Valor Fechado; Débito/Dinheiro/Pix: Valor Pago), com simulador de meta.</p>
             </div>
             <div class="rounded-xl border border-[var(--border)] bg-[var(--background)]/60 p-4 space-y-1">
-              <div class="font-semibold flex items-center gap-1.5"><span class="badge-role-asb rounded-full px-2 py-0.5 text-[10px]">ASB</span> Sem Amarelas</div>
-              <p class="text-[var(--muted-foreground)]">Inclui linhas azuis, brancas e "Planos" com seu próprio percentual configurável (inclusive decimais).</p>
+              <div class="font-semibold flex items-center gap-1.5"><span class="badge-role-asb rounded-full px-2 py-0.5 text-[10px]">ASB</span> Azuis + Brancas</div>
+              <p class="text-[var(--muted-foreground)]">Mesma regra consolidada de linhas azuis e brancas com percentual individual configurável e simulador de meta.</p>
             </div>
           </div>
         </div>
@@ -3527,13 +3707,14 @@ function renderCommissions() {
     let totalAll = 0, totalDent = 0, totalRec = 0, totalAsb = 0;
     const rowsCalc = activeUsers.map(u => {
       const scoped = baseRows.filter(r => recordMatchesScope(r, u.scope));
-      const cSt = computeCommissionStats(scoped, u.commission);
-      const val = u.commission?.enabled ? cSt.totalComm : 0;
+      const effComm = getEffectiveCommissionConfig(u);
+      const cSt = computeCommissionStats(scoped, effComm);
+      const val = effComm?.enabled ? cSt.totalComm : 0;
       totalAll += val;
       if (u.role === 'dentista') totalDent += val;
       else if (u.role === 'recepcao') totalRec += val;
       else if (u.role === 'asb') totalAsb += val;
-      return { user: u, cSt, val };
+      return { user: u, effComm, cSt, val };
     });
 
     container.innerHTML = `
@@ -3558,7 +3739,7 @@ function renderCommissions() {
         <div class="rounded-xl border border-emerald-500/40 bg-emerald-500/8 p-4 space-y-1" style="border-top: 3px solid #10b981;">
           <div class="text-xs text-[var(--muted-foreground)]">Total de Comissões no Período</div>
           <div class="text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">${fmtBRL(totalAll)}</div>
-          <div class="text-[11px] text-[var(--muted-foreground)]">${rowsCalc.filter(x => x.user.commission?.enabled).length} colaboradores com comissão ativa</div>
+          <div class="text-[11px] text-[var(--muted-foreground)]">${rowsCalc.filter(x => x.effComm?.enabled).length} colaboradores com comissão ativa</div>
         </div>
         <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-1">
           <div class="text-xs text-[var(--muted-foreground)]">Dentistas</div>
@@ -3600,7 +3781,7 @@ function renderCommissions() {
               </tr>
             </thead>
             <tbody class="divide-y divide-[var(--border)]/60 tabular-nums">
-              ${rowsCalc.map(({ user, cSt, val }) => {
+              ${rowsCalc.map(({ user, effComm, cSt, val }) => {
                 const rm = ROLE_META[user.role] || ROLE_META.dentista;
                 return `
                   <tr class="hover:bg-[var(--background)]/60">
@@ -3610,11 +3791,11 @@ function renderCommissions() {
                     </td>
                     <td class="py-2.5 px-3"><span class="${rm.badge} rounded-full px-2 py-0.5 text-[11px] font-medium">${rm.label}</span></td>
                     <td class="py-2.5 px-3 max-w-[200px] truncate" title="${escHtml(getScopeSummaryLabel(user.scope))}">${escHtml(getScopeSummaryLabel(user.scope))}</td>
-                    <td class="py-2.5 px-3 text-[var(--muted-foreground)]">${escHtml(COMM_BASE_LABELS[user.commission?.base || 'vp'])}</td>
+                    <td class="py-2.5 px-3 text-[var(--muted-foreground)] max-w-[220px] truncate" title="${escHtml(COMM_BASE_LABELS[effComm?.base || 'vp'])}">${escHtml(COMM_BASE_LABELS[effComm?.base || 'vp'])}</td>
                     <td class="py-2.5 px-3 text-right">${cSt.count.toLocaleString('pt-BR')}</td>
                     <td class="py-2.5 px-3 text-right font-medium">${fmtBRL(cSt.totalBase)}</td>
-                    <td class="py-2.5 px-3 text-right">${user.commission?.enabled ? `<span class="badge-planos rounded px-1.5 py-0.5 font-semibold">${fmtRate(cSt.rate)}</span>` : '<span class="text-[var(--muted-foreground)]">Inativa</span>'}</td>
-                    <td class="py-2.5 px-3 text-right font-bold text-emerald-600 dark:text-emerald-400">${user.commission?.enabled ? fmtBRL(val) : '—'}</td>
+                    <td class="py-2.5 px-3 text-right">${effComm?.enabled ? `<span class="badge-planos rounded px-1.5 py-0.5 font-semibold">${fmtRate(cSt.rate)}</span>` : '<span class="text-[var(--muted-foreground)]">Inativa</span>'}</td>
+                    <td class="py-2.5 px-3 text-right font-bold text-emerald-600 dark:text-emerald-400">${effComm?.enabled ? fmtBRL(val) : '—'}</td>
                     <td class="py-2.5 px-3 text-right whitespace-nowrap">
                       <button type="button" onclick="startImpersonation('${user.id}')"
                         class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-2 py-1 text-[11px] font-medium hover:border-[var(--primary)] cursor-pointer mr-1">
@@ -3638,11 +3819,110 @@ function renderCommissions() {
 
   // TEAM USER VIEW (or Admin Impersonating a Team User)
   const profile = getEffectiveProfile();
-  const commCfg = profile.commission || { enabled: false, rate: 0, base: 'vp' };
+  const commCfg = getEffectiveCommissionConfig(profile);
   const perms = getEffectivePerms();
   const rm = ROLE_META[profile.role] || ROLE_META.dentista;
   const rows = getFilteredRecords();
   const cSt = computeCommissionStats(rows, commCfg);
+
+  // CLEAN 3-CARD VIEW + GOAL SIMULATOR FOR MONIQUE & PAULA (Recepção / ASB)
+  if (isStaffSimpleCommissionProfile(profile)) {
+    const isMonthPreset = (state.preset === 'current_month' || state.preset === 'prev_month');
+    const periodWord = isMonthPreset ? 'no Mês' : 'no Período';
+    const goalKey = 'clinica_comm_goal_' + normText(profile.username || profile.name || 'staff');
+    const savedGoal = safeStorageGet(goalKey) || '';
+    STAFF_GOAL_CTX = { storageKey: goalKey, totalBase: cSt.totalBase, rate: cSt.rate };
+
+    container.innerHTML = `
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="space-y-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="kpi-title">Comissões — ${escHtml(profile.name)}</h2>
+            <span class="${rm.badge} rounded-full px-2.5 py-0.5 font-medium">${rm.label}</span>
+            <span class="badge-planos rounded-full px-2.5 py-0.5 font-semibold tabular-nums">Comissão: ${fmtRate(cSt.rate)}</span>
+          </div>
+          <p class="text-[var(--muted-foreground)]">
+            Período selecionado: <strong class="text-[var(--foreground)]">${fmtDateBR(state.dateStart)} a ${fmtDateBR(state.dateEnd)}</strong>
+          </p>
+        </div>
+      </div>
+
+      <!-- 3 Main Responsive Cards -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- Card 1: Total de Vendas -->
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 flex flex-col justify-between gap-4 shadow-xs" style="border-top: 4px solid #66CDAA;">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="kpi-title">Total de Vendas ${periodWord}</h3>
+              <span class="rounded-full px-2 py-0.5 font-medium" style="background:rgba(102,205,170,0.18); color:#0f766e; border:1px solid rgba(102,205,170,0.5);">Consolidado</span>
+            </div>
+            <div class="kpi-number font-bold tracking-tight tabular-nums text-[var(--foreground)]">${fmtBRL(cSt.totalBase)}</div>
+          </div>
+          <div class="rounded-lg border border-[var(--border)]/80 bg-[var(--background)]/65 p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="flex items-center gap-1.5 text-[var(--muted-foreground)]">
+                <span class="h-2 w-2 rounded-full inline-block shrink-0" style="background:#0ea5e9;"></span>
+                Linhas Azuis (Valor Fechado)
+              </span>
+              <strong class="tabular-nums text-[var(--foreground)]">${fmtBRL(cSt.blueBase)}</strong>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--border)]/60">
+              <span class="flex items-center gap-1.5 text-[var(--muted-foreground)]">
+                <span class="h-2 w-2 rounded-full inline-block shrink-0 border border-slate-400 bg-white"></span>
+                Linhas Brancas (Créd. Fechado • Déb/Din/Pix Pago)
+              </span>
+              <strong class="tabular-nums text-[var(--foreground)]">${fmtBRL(cSt.whiteBase)}</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 2: Total de Comissão -->
+        <div class="rounded-xl border bg-[var(--card)] p-5 flex flex-col justify-between gap-4 shadow-xs" style="border-color: rgba(125,107,145,0.45); border-top: 4px solid #7C3AED;">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="kpi-title">Total de Comissão ${periodWord}</h3>
+              <span class="badge-planos rounded-full px-2.5 py-0.5 font-semibold tabular-nums">${fmtRate(cSt.rate)}</span>
+            </div>
+            <div class="kpi-number font-bold tracking-tight tabular-nums" style="color:#6D28D9;">${fmtBRL(cSt.totalComm)}</div>
+          </div>
+          <div class="rounded-lg border border-[var(--border)]/80 bg-[var(--background)]/65 p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[var(--muted-foreground)]">Sobre Linhas Azuis</span>
+              <strong class="tabular-nums text-[var(--foreground)]">${fmtBRL(cSt.blueComm)}</strong>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--border)]/60">
+              <span class="text-[var(--muted-foreground)]">Sobre Linhas Brancas</span>
+              <strong class="tabular-nums text-[var(--foreground)]">${fmtBRL(cSt.whiteComm)}</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 3: Comissão Desejada (Simulador de Meta) -->
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 flex flex-col justify-between gap-3.5 shadow-xs" style="border-top: 4px solid #DFC45E;">
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="kpi-title">Comissão Desejada</h3>
+              <span class="badge-yellow rounded-full px-2 py-0.5 font-medium">Simulador de Meta</span>
+            </div>
+            <div class="space-y-1">
+              <label for="staff-goal-input" class="block text-[var(--muted-foreground)]">Quanto você deseja ganhar de comissão?</label>
+              <div class="relative flex items-center">
+                <span class="absolute left-3 font-semibold text-[var(--muted-foreground)] pointer-events-none">R$</span>
+                <input id="staff-goal-input" type="text" inputmode="decimal" value="${escHtml(savedGoal)}"
+                  oninput="onStaffGoalInput(this.value)"
+                  placeholder="Ex: 1.500,00"
+                  class="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] pl-9 pr-3 py-2 font-semibold tabular-nums text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
+              </div>
+            </div>
+          </div>
+          <div id="staff-goal-output">
+            ${buildStaffGoalOutputHtml(savedGoal, cSt.totalBase, cSt.rate)}
+          </div>
+        </div>
+      </div>
+    `;
+    return;
+  }
 
   const prevRange = getPrevPeriodRange(state.dateStart, state.dateEnd);
   const prevRows = prevRange ? getFilteredRecords(prevRange.start, prevRange.end) : [];
@@ -6939,6 +7219,7 @@ function renderUsersList() {
   listEl.innerHTML = filtered.map(u => {
     const rm = ROLE_META[u.role] || ROLE_META.dentista;
     const isInactive = u.active === false;
+    const effComm = getEffectiveCommissionConfig(u);
     return `
       <div class="rounded-xl border border-[var(--border)] bg-[var(--background)]/50 p-3.5 flex flex-wrap items-center justify-between gap-3 ${isInactive ? 'opacity-60' : ''}">
         <div class="space-y-1 min-w-0 flex-1">
@@ -6946,7 +7227,7 @@ function renderUsersList() {
             <span class="text-sm font-semibold">${escHtml(u.name)}</span>
             <span class="text-[11px] font-mono text-[var(--muted-foreground)] bg-[var(--card)] border border-[var(--border)] rounded px-1.5 py-0.5">@${escHtml(u.username)}</span>
             <span class="${rm.badge} rounded-full px-2 py-0.5 text-[11px] font-medium">${rm.label}</span>
-            ${u.commission?.enabled ? `<span class="badge-planos rounded-full px-2 py-0.5 text-[11px] font-semibold">Comissão ${fmtRate(u.commission.rate)}</span>` : ''}
+            ${effComm?.enabled ? `<span class="badge-planos rounded-full px-2 py-0.5 text-[11px] font-semibold">Comissão ${fmtRate(effComm.rate)}</span>` : ''}
             ${isInactive ? `<span class="rounded-full bg-red-500/15 text-red-600 dark:text-red-400 px-2 py-0.5 text-[10px] font-semibold">Inativo</span>` : ''}
           </div>
           <div class="text-xs text-[var(--muted-foreground)]">
@@ -7135,9 +7416,10 @@ function openUserEditor(userId, defaultRole = 'dentista') {
   const radio = document.querySelector(`input[name="ue-scope-mode"][value="${scopeMode}"]`);
   if (radio) radio.checked = true;
 
-  document.getElementById('ue-comm-enabled').checked = Boolean(u.commission?.enabled);
-  document.getElementById('ue-comm-rate').value = String(u.commission?.rate ?? 0).replace('.', ',');
-  document.getElementById('ue-comm-base').value = u.commission?.base || 'vp';
+  const effComm = getEffectiveCommissionConfig(u);
+  document.getElementById('ue-comm-enabled').checked = Boolean(effComm?.enabled);
+  document.getElementById('ue-comm-rate').value = String(effComm?.rate ?? 0).replace('.', ',');
+  document.getElementById('ue-comm-base').value = effComm?.base || 'vp';
   setEditorPermissionCheckboxes(u.permissions || makeDefaultPermissions(u.role));
   onEditorScopeChange();
 }
@@ -7282,8 +7564,14 @@ function startImpersonation(userId) {
   const filteredCompact = filterCompactForUser(ADMIN_FULL_COMPACT, user);
   hydrateCompact(filteredCompact);
   const allowed = getAllowedTabs();
-  const nextTab = allowed.includes('commissions') && user.commission?.enabled ? 'commissions' : allowed[0];
-  renderChrome();
+  const isStaffSimple = isStaffSimpleCommissionProfile(user);
+  const effComm = getEffectiveCommissionConfig(user);
+  const nextTab = (isStaffSimple || (allowed.includes('commissions') && effComm?.enabled)) ? 'commissions' : allowed[0];
+  if (isStaffSimple && state.preset === 'today') {
+    applyDatePreset('current_month');
+  } else {
+    renderChrome();
+  }
   switchTab(nextTab);
 }
 
@@ -8618,9 +8906,11 @@ async function finishSessionBoot(compact, remember, savedCreds) {
 
   const hasUrlDates = applyUrlFilters(params);
   const allowed = getAllowedTabs();
+  const prof = getEffectiveProfile();
+  const isStaffSimple = !SESSION.isAdmin && isStaffSimpleCommissionProfile(prof);
   if (!SESSION.isAdmin && !params.get('aba')) {
-    const prof = getEffectiveProfile();
-    state.tab = (allowed.includes('commissions') && prof.commission?.enabled && (prof.role === 'recepcao' || prof.role === 'asb'))
+    const effComm = getEffectiveCommissionConfig(prof);
+    state.tab = (isStaffSimple || (allowed.includes('commissions') && effComm?.enabled && (prof.role === 'recepcao' || prof.role === 'asb')))
       ? 'commissions'
       : allowed[0];
   } else if (!allowed.includes(state.tab)) {
@@ -8628,7 +8918,7 @@ async function finishSessionBoot(compact, remember, savedCreds) {
   }
 
   if (!hasUrlDates) {
-    applyDatePreset('today');
+    applyDatePreset(isStaffSimple ? 'current_month' : 'today');
   } else {
     renderChrome();
   }
