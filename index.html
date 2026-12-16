@@ -3712,17 +3712,137 @@ function onStaffGoalInput(val) {
   }
 }
 
+let ADMIN_MARIA_GOAL_CTX = { storageKey: 'clinica_comm_goal_maria_admin', totalBase: 0, rate: 1, baseLabel: '' };
+
+function buildMariaGoalOutputHtml(goalRaw, compareBase, rate, baseNote) {
+  const html = buildStaffGoalOutputHtml(goalRaw, compareBase, rate);
+  if (!baseNote || parsePtBrMoneyInput(goalRaw) <= 0) return html;
+  return html + `<div class="mt-1.5 text-[11px] text-[var(--muted-foreground)] tabular-nums">${baseNote}</div>`;
+}
+
+function onAdminMariaGoalInput(val) {
+  if (ADMIN_MARIA_GOAL_CTX.storageKey) {
+    safeStorageSet(ADMIN_MARIA_GOAL_CTX.storageKey, String(val || ''));
+  }
+  const out = document.getElementById('admin-maria-goal-output');
+  if (out) {
+    out.innerHTML = buildMariaGoalOutputHtml(val, ADMIN_MARIA_GOAL_CTX.totalBase, ADMIN_MARIA_GOAL_CTX.rate, ADMIN_MARIA_GOAL_CTX.baseLabel);
+  }
+}
+
+function renderMariaAdminSectionHtml(mariaStats, mariaGoalCompareBase, mariaGoalNote) {
+  const isMonthPreset = (state.preset === 'current_month' || state.preset === 'prev_month');
+  const periodWord = isMonthPreset ? 'no Mês' : 'no Período';
+  const storageKey = 'clinica_comm_goal_maria_admin';
+  const savedGoal = safeStorageGet(storageKey) || '';
+  ADMIN_MARIA_GOAL_CTX = {
+    storageKey,
+    totalBase: mariaGoalCompareBase,
+    rate: mariaStats.rate,
+    baseLabel: mariaGoalNote
+  };
+
+  return `
+    <div id="admin-maria-commission-section" class="space-y-3">
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="space-y-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="kpi-title">Minha Comissão — Maria</h2>
+            <span class="badge-role-admin rounded-full px-2.5 py-0.5 font-medium">Administrador</span>
+            <span class="badge-planos rounded-full px-2.5 py-0.5 font-semibold tabular-nums">Comissão: ${fmtRate(mariaStats.rate)}</span>
+          </div>
+          <p class="text-[var(--muted-foreground)]">
+            Período selecionado: <strong class="text-[var(--foreground)]">${fmtDateBR(state.dateStart)} a ${fmtDateBR(state.dateEnd)}</strong>
+          </p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
+        <!-- Card 1: Total de Vendas -->
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 flex flex-col justify-between gap-4 shadow-xs" style="border-top: 4px solid #66CDAA;">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="kpi-title">Total de Vendas ${periodWord}</h3>
+            <span class="rounded-full px-2 py-0.5 font-medium" style="background:rgba(102,205,170,0.18); color:#0f766e; border:1px solid rgba(102,205,170,0.5);">Valor Bruto</span>
+          </div>
+          <div class="py-2">
+            <div class="kpi-number font-bold tracking-tight tabular-nums text-[var(--foreground)]">${fmtBRL(mariaStats.totalBase)}</div>
+          </div>
+          <div class="text-[var(--muted-foreground)]">
+            Base bruta acumulada no período selecionado
+          </div>
+        </div>
+
+        <!-- Card 2: Total de Comissão (Maria — 1%) -->
+        <div class="rounded-xl border bg-[var(--card)] p-5 flex flex-col justify-between gap-4 shadow-xs" style="border-color: rgba(125,107,145,0.45); border-top: 4px solid #7C3AED;">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="kpi-title">Total de Comissão (Maria — 1%)</h3>
+            <span class="badge-planos rounded-full px-2.5 py-0.5 font-semibold tabular-nums">${fmtRate(mariaStats.rate)}</span>
+          </div>
+          <div class="py-2">
+            <div class="kpi-number font-bold tracking-tight tabular-nums" style="color:#6D28D9;">${fmtBRL(mariaStats.totalComm)}</div>
+          </div>
+          <div class="text-[var(--muted-foreground)] tabular-nums">
+            ${fmtRate(mariaStats.rate)} sobre ${fmtBRL(mariaStats.totalBase)}
+          </div>
+        </div>
+
+        <!-- Card 3: Simulador de Comissão Desejada (Maria) -->
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 flex flex-col justify-between gap-3.5 shadow-xs" style="border-top: 4px solid #DFC45E;">
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="kpi-title">Comissão Desejada</h3>
+              <span class="badge-yellow rounded-full px-2 py-0.5 font-medium">Simulador de Meta</span>
+            </div>
+            <div class="space-y-1">
+              <label for="admin-maria-goal-input" class="block text-[var(--muted-foreground)]">Quanto você deseja receber de comissão no mês?</label>
+              <div class="relative flex items-center">
+                <span class="absolute left-3 font-semibold text-[var(--muted-foreground)] pointer-events-none">R$</span>
+                <input id="admin-maria-goal-input" type="text" inputmode="decimal" value="${escHtml(savedGoal)}"
+                  oninput="onAdminMariaGoalInput(this.value)"
+                  placeholder="Ex: 1.000,00"
+                  class="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] pl-9 pr-3 py-2 font-semibold tabular-nums text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
+              </div>
+            </div>
+          </div>
+          <div id="admin-maria-goal-output">
+            ${buildMariaGoalOutputHtml(savedGoal, mariaGoalCompareBase, mariaStats.rate, mariaGoalNote)}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function renderCommissions() {
   const container = document.getElementById('commissions-content');
   if (!container) return;
 
-  // ADMIN VIEW: Consolidated Team Commissions
+  // ADMIN VIEW: Maria (Admin 1%) + Consolidated Team Commissions
   if (SESSION.isAdmin) {
     const baseRows = getFilteredRecords();
     const activeUsers = USERS_CONFIG.filter(u => u.active !== false);
 
+    // Maria (Admin) — 1% sobre Valor Pago + A Receber das linhas azuis e brancas
+    const mariaScope = { mode: 'blue_white_boleto' };
+    const mariaCommCfg = { enabled: true, rate: 1, base: 'bw_vp_ar' };
+    const mariaScoped = baseRows.filter(r => recordMatchesScope(r, mariaScope));
+    const mariaStats = computeCommissionStats(mariaScoped, mariaCommCfg);
+
+    let mariaGoalCompareBase = mariaStats.totalBase;
+    let mariaGoalNote = '';
+    if (state.preset === 'today') {
+      const mb = getCurrentMonthBounds();
+      const monthRows = getFilteredRecords(mb.start, mb.end).filter(r => recordMatchesScope(r, mariaScope));
+      const monthSt = computeCommissionStats(monthRows, mariaCommCfg);
+      mariaGoalCompareBase = monthSt.totalBase;
+      mariaGoalNote = `Base de comparação: acumulado de ${mb.shortLabel} (${fmtBRL(monthSt.totalBase)})`;
+    }
+    const mariaSectionHtml = renderMariaAdminSectionHtml(mariaStats, mariaGoalCompareBase, mariaGoalNote);
+
     if (activeUsers.length === 0) {
       container.innerHTML = `
+        ${mariaSectionHtml}
+
         <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-6 space-y-4">
           <div class="flex flex-wrap items-start justify-between gap-4">
             <div class="space-y-1.5 max-w-2xl">
@@ -3757,23 +3877,44 @@ function renderCommissions() {
       return;
     }
 
-    let totalAll = 0, totalDent = 0, totalRec = 0, totalAsb = 0;
+    let totalTeam = 0, totalDent = 0, totalRec = 0, totalAsb = 0;
     const rowsCalc = activeUsers.map(u => {
       const scoped = baseRows.filter(r => recordMatchesScope(r, u.scope));
       const effComm = getEffectiveCommissionConfig(u);
       const cSt = computeCommissionStats(scoped, effComm);
       const val = effComm?.enabled ? cSt.totalComm : 0;
-      totalAll += val;
+      totalTeam += val;
       if (u.role === 'dentista') totalDent += val;
       else if (u.role === 'recepcao') totalRec += val;
       else if (u.role === 'asb') totalAsb += val;
       return { user: u, effComm, cSt, val };
     });
+    const hasMariaInTeam = activeUsers.some(u => normText(u.name) === 'maria' || normText(u.username) === 'maria');
+    const totalAll = Math.round((totalTeam + (hasMariaInTeam ? 0 : mariaStats.totalComm)) * 100) / 100;
+
+    const mariaTableRowHtml = hasMariaInTeam ? '' : `
+      <tr class="hover:bg-[var(--background)]/60" style="background: rgba(124, 58, 237, 0.05);">
+        <td class="py-2.5 px-3">
+          <div class="font-semibold">Maria</div>
+          <div class="text-[11px] text-[var(--muted-foreground)] font-mono">@${escHtml(ADMIN_USERNAME)}</div>
+        </td>
+        <td class="py-2.5 px-3"><span class="badge-role-admin rounded-full px-2 py-0.5 text-[11px] font-medium">Administrador</span></td>
+        <td class="py-2.5 px-3 max-w-[200px] truncate" title="Azuis + Brancas (sem Amarelas)">Azuis + Brancas (sem Amarelas)</td>
+        <td class="py-2.5 px-3 text-[var(--muted-foreground)] max-w-[220px] truncate" title="${escHtml(COMM_BASE_LABELS.bw_vp_ar)}">${escHtml(COMM_BASE_LABELS.bw_vp_ar)}</td>
+        <td class="py-2.5 px-3 text-right">${mariaStats.count.toLocaleString('pt-BR')}</td>
+        <td class="py-2.5 px-3 text-right font-medium">${fmtBRL(mariaStats.totalBase)}</td>
+        <td class="py-2.5 px-3 text-right"><span class="badge-planos rounded px-1.5 py-0.5 font-semibold">${fmtRate(mariaStats.rate)}</span></td>
+        <td class="py-2.5 px-3 text-right font-bold text-emerald-600 dark:text-emerald-400">${fmtBRL(mariaStats.totalComm)}</td>
+        <td class="py-2.5 px-3 text-right whitespace-nowrap">
+          <span class="text-[11px] text-[var(--muted-foreground)]">Perfil Admin</span>
+        </td>
+      </tr>
+    `;
 
     container.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
         <div>
-          <strong class="text-[var(--foreground)]">Comissões da Equipe</strong> • Período: ${fmtDateBR(state.dateStart)} a ${fmtDateBR(state.dateEnd)}
+          <strong class="text-[var(--foreground)]">Comissões — Maria &amp; Equipe</strong> • Período: ${fmtDateBR(state.dateStart)} a ${fmtDateBR(state.dateEnd)}
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" onclick="openUsersModal()"
@@ -3788,11 +3929,13 @@ function renderCommissions() {
         </div>
       </div>
 
+      ${mariaSectionHtml}
+
       <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
         <div class="rounded-xl border border-emerald-500/40 bg-emerald-500/8 p-4 space-y-1" style="border-top: 3px solid #10b981;">
           <div class="text-xs text-[var(--muted-foreground)]">Total de Comissões no Período</div>
           <div class="text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">${fmtBRL(totalAll)}</div>
-          <div class="text-[11px] text-[var(--muted-foreground)]">${rowsCalc.filter(x => x.effComm?.enabled).length} colaboradores com comissão ativa</div>
+          <div class="text-[11px] text-[var(--muted-foreground)] tabular-nums">${hasMariaInTeam ? `${rowsCalc.filter(x => x.effComm?.enabled).length} colaboradores com comissão ativa` : `Maria (1%): ${fmtBRL(mariaStats.totalComm)} • Equipe: ${fmtBRL(totalTeam)}`}</div>
         </div>
         <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-1">
           <div class="text-xs text-[var(--muted-foreground)]">Dentistas</div>
@@ -3834,6 +3977,7 @@ function renderCommissions() {
               </tr>
             </thead>
             <tbody class="divide-y divide-[var(--border)]/60 tabular-nums">
+              ${mariaTableRowHtml}
               ${rowsCalc.map(({ user, effComm, cSt, val }) => {
                 const rm = ROLE_META[user.role] || ROLE_META.dentista;
                 return `
