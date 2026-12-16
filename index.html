@@ -1477,7 +1477,7 @@
                 <div class="space-y-1">
                   <label class="block text-[11px] font-medium text-[var(--muted-foreground)]">Base de cálculo da comissão</label>
                   <select id="ue-comm-base" onchange="updateUserEditorPreview()" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-2 text-xs text-[var(--foreground)] cursor-pointer">
-                    <option value="vf_white_pay">Azuis (Valor Fechado) + Brancas (Créd: Fechado • Déb/Din/Pix: Pago)</option>
+                    <option value="bw_vp_ar">Azuis + Brancas — Valor Bruto (Valor Pago + A Receber)</option>
                     <option value="vp">Valor Pago — Caixa efetivamente recebido (evita dupla contagem)</option>
                     <option value="bruto">Valor Bruto — Pago + A Receber (Total do lançamento)</option>
                     <option value="liq">Valor Líquido — Pós-taxas de maquininha</option>
@@ -1770,6 +1770,7 @@ const ROLE_META = {
 };
 
 const COMM_BASE_LABELS = {
+  bw_vp_ar: 'Azuis + Brancas — Valor Bruto (Valor Pago + A Receber)',
   vf_white_pay: 'Azuis (Valor Fechado) + Brancas (Créd: Fechado • Déb/Din/Pix: Pago)',
   vp: 'Valor Pago (Caixa Bruto)',
   bruto: 'Valor Bruto (Pago + A Receber)',
@@ -1785,6 +1786,40 @@ function parseRateInput(val) {
   const s = String(val ?? '').replace(/%/g, '').replace(/\s+/g, '').replace(',', '.');
   const n = parseFloat(s);
   return isFinite(n) && n >= 0 ? Math.min(100, Math.round(n * 10000) / 10000) : 0;
+}
+
+function parseExcelNumeric(val) {
+  if (val === null || val === undefined || val === '') return 0;
+  if (typeof val === 'number') return isFinite(val) ? Math.round(val * 100) / 100 : 0;
+  const raw = String(val).trim();
+  if (!raw) return 0;
+  if (/^[+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(raw)) {
+    const n = Number(raw);
+    return isFinite(n) ? Math.round(n * 100) / 100 : 0;
+  }
+  let neg = false;
+  let s = raw;
+  if (/^\(.*\)$/.test(s)) { neg = true; s = s.slice(1, -1); }
+  s = s.replace(/R\$/gi, '').replace(/\s+/g, '');
+  if (s.startsWith('-')) { neg = !neg; s = s.slice(1); }
+  else if (s.startsWith('+')) { s = s.slice(1); }
+  const hasComma = s.includes(',');
+  const hasDot = s.includes('.');
+  if (hasComma && hasDot) {
+    if (s.lastIndexOf(',') > s.lastIndexOf('.')) {
+      s = s.replace(/\./g, '').replace(',', '.');
+    } else {
+      s = s.replace(/,/g, '');
+    }
+  } else if (hasComma) {
+    s = s.replace(',', '.');
+  } else if (hasDot && /^\d{1,3}(\.\d{3})+$/.test(s)) {
+    s = s.replace(/\./g, '');
+  }
+  const n = parseFloat(s.replace(/[^0-9.]/g, ''));
+  if (!isFinite(n)) return 0;
+  const signed = neg ? -n : n;
+  return Math.round(signed * 100) / 100;
 }
 
 function parsePtBrMoneyInput(raw) {
@@ -1828,13 +1863,13 @@ function getEffectiveCommissionConfig(profile) {
   let defaultRate = profile.role === 'asb' ? 0.3 : 0.5;
   if (nm.includes('monique') || un.includes('monique')) defaultRate = 0.5;
   else if (nm.includes('paula') || un.includes('paula')) defaultRate = 0.3;
-  const isAlreadyNew = raw.base === 'vf_white_pay';
+  const isAlreadyNew = raw.base === 'bw_vp_ar';
   const rate = (isAlreadyNew && Number(raw.rate) > 0) ? Number(raw.rate) : defaultRate;
   return {
     ...raw,
     enabled: isAlreadyNew ? Boolean(raw.enabled) : true,
     rate,
-    base: 'vf_white_pay'
+    base: 'bw_vp_ar'
   };
 }
 
@@ -1885,7 +1920,7 @@ function makeDefaultUserByRole(role) {
     commission: {
       enabled: true,
       rate: role === 'recepcao' ? 0.5 : (role === 'asb' ? 0.3 : 0),
-      base: isStaffComm ? 'vf_white_pay' : 'vp'
+      base: isStaffComm ? 'bw_vp_ar' : 'vp'
     },
     permissions: makeDefaultPermissions(role)
   };
@@ -1963,6 +1998,12 @@ function recordMatchesScope(r, scope) {
 }
 
 function getCommissionBaseValue(r, baseMode) {
+  if (baseMode === 'bw_vp_ar') {
+    if (r.color === 'B' || r.color === 'W') {
+      return Math.round(((Number(r.vp) || 0) + (Number(r.ar) || 0)) * 100) / 100;
+    }
+    return 0;
+  }
   if (baseMode === 'vf_white_pay') {
     if (r.color === 'B') return Number(r.vf) || 0;
     if (r.color === 'W') {
@@ -1988,6 +2029,16 @@ function computeCommissionStats(rows, commCfg) {
   for (const r of rows) {
     const b = getCommissionBaseValue(r, baseMode);
     totalBase += b;
+    if (baseMode === 'bw_vp_ar') {
+      if (r.color === 'B') {
+        blueBase += b;
+        if (b > 0) blueCnt++;
+      } else if (r.color === 'W') {
+        whiteBase += b;
+        if (b > 0) whiteCnt++;
+      }
+      continue;
+    }
     if (baseMode === 'vf_white_pay') {
       if (r.color === 'B') {
         blueBase += b;
@@ -2010,19 +2061,23 @@ function computeCommissionStats(rows, commCfg) {
     else if (r.color === 'P') { planosBase += b; planosCnt++; }
     else { otherBase += b; otherCnt++; }
   }
+  totalBase = Math.round(totalBase * 100) / 100;
+  blueBase = Math.round(blueBase * 100) / 100;
+  whiteBase = Math.round(whiteBase * 100) / 100;
   const factor = rate / 100;
-  const count = baseMode === 'vf_white_pay' ? (blueCnt + whiteCnt) : rows.length;
+  const isStrictBW = (baseMode === 'bw_vp_ar' || baseMode === 'vf_white_pay');
+  const count = isStrictBW ? (blueCnt + whiteCnt) : rows.length;
   return {
     rate,
     baseMode,
     count,
     totalBase,
-    totalComm: totalBase * factor,
-    blueBase, blueCnt, blueComm: blueBase * factor,
-    whiteBase, whiteCnt, whiteComm: whiteBase * factor,
+    totalComm: Math.round(totalBase * factor * 100) / 100,
+    blueBase, blueCnt, blueComm: Math.round(blueBase * factor * 100) / 100,
+    whiteBase, whiteCnt, whiteComm: Math.round(whiteBase * factor * 100) / 100,
     whiteCreditBase, whiteCreditCnt, whiteCashBase, whiteCashCnt,
-    planosBase, planosCnt, planosComm: planosBase * factor,
-    otherBase, otherCnt, otherComm: otherBase * factor
+    planosBase, planosCnt, planosComm: Math.round(planosBase * factor * 100) / 100,
+    otherBase, otherCnt, otherComm: Math.round(otherBase * factor * 100) / 100
   };
 }
 
@@ -2250,12 +2305,12 @@ function hydrateCompact(compact) {
   LEGACY_SUMMARY = sanitized.legacy || {};
   const { o, f, p, d, r } = sanitized;
   ALL_RECORDS = r.map((row, idx) => {
-    const vf = Number(row[2]) || 0;
-    const vp = Number(row[3]) || 0;
-    const ar = Number(row[4]) || 0;
+    const vf = parseExcelNumeric(row[2]);
+    const vp = parseExcelNumeric(row[3]);
+    const ar = parseExcelNumeric(row[4]);
     const liqRaw = row[5];
     const hasLiq = liqRaw !== null && liqRaw !== undefined;
-    const liq = hasLiq ? (Number(liqRaw) || 0) : vp;
+    const liq = hasLiq ? parseExcelNumeric(liqRaw) : vp;
     // Faturamento Bruto considera exclusivamente Valor Pago + A Receber (ou Valor Fechado) — nunca a coluna verde (Líquido)
     const bruto = (vp + ar) > 0 ? Math.round((vp + ar) * 100) / 100 : vf;
     return {
@@ -3690,11 +3745,11 @@ function renderCommissions() {
             </div>
             <div class="rounded-xl border border-[var(--border)] bg-[var(--background)]/60 p-4 space-y-1">
               <div class="font-semibold flex items-center gap-1.5"><span class="badge-role-recepcao rounded-full px-2 py-0.5 text-[10px]">Recepção</span> Azuis + Brancas</div>
-              <p class="text-[var(--muted-foreground)]">Soma linhas azuis (Valor Fechado) e brancas (Crédito: Valor Fechado; Débito/Dinheiro/Pix: Valor Pago), com simulador de meta.</p>
+              <p class="text-[var(--muted-foreground)]">Soma o valor bruto (Valor Pago + A Receber) das linhas azuis e brancas, com comissão automática e simulador de meta.</p>
             </div>
             <div class="rounded-xl border border-[var(--border)] bg-[var(--background)]/60 p-4 space-y-1">
               <div class="font-semibold flex items-center gap-1.5"><span class="badge-role-asb rounded-full px-2 py-0.5 text-[10px]">ASB</span> Azuis + Brancas</div>
-              <p class="text-[var(--muted-foreground)]">Mesma regra consolidada de linhas azuis e brancas com percentual individual configurável e simulador de meta.</p>
+              <p class="text-[var(--muted-foreground)]">Mesma regra de valor bruto (Valor Pago + A Receber) nas linhas azuis e brancas com percentual individual e simulador de meta.</p>
             </div>
           </div>
         </div>
@@ -3846,52 +3901,32 @@ function renderCommissions() {
       </div>
 
       <!-- 3 Main Responsive Cards -->
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
         <!-- Card 1: Total de Vendas -->
         <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 flex flex-col justify-between gap-4 shadow-xs" style="border-top: 4px solid #66CDAA;">
-          <div class="space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <h3 class="kpi-title">Total de Vendas ${periodWord}</h3>
-              <span class="rounded-full px-2 py-0.5 font-medium" style="background:rgba(102,205,170,0.18); color:#0f766e; border:1px solid rgba(102,205,170,0.5);">Consolidado</span>
-            </div>
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="kpi-title">Total de Vendas ${periodWord}</h3>
+            <span class="rounded-full px-2 py-0.5 font-medium" style="background:rgba(102,205,170,0.18); color:#0f766e; border:1px solid rgba(102,205,170,0.5);">Valor Bruto</span>
+          </div>
+          <div class="py-2">
             <div class="kpi-number font-bold tracking-tight tabular-nums text-[var(--foreground)]">${fmtBRL(cSt.totalBase)}</div>
           </div>
-          <div class="rounded-lg border border-[var(--border)]/80 bg-[var(--background)]/65 p-3 space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <span class="flex items-center gap-1.5 text-[var(--muted-foreground)]">
-                <span class="h-2 w-2 rounded-full inline-block shrink-0" style="background:#0ea5e9;"></span>
-                Linhas Azuis (Valor Fechado)
-              </span>
-              <strong class="tabular-nums text-[var(--foreground)]">${fmtBRL(cSt.blueBase)}</strong>
-            </div>
-            <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--border)]/60">
-              <span class="flex items-center gap-1.5 text-[var(--muted-foreground)]">
-                <span class="h-2 w-2 rounded-full inline-block shrink-0 border border-slate-400 bg-white"></span>
-                Linhas Brancas (Créd. Fechado • Déb/Din/Pix Pago)
-              </span>
-              <strong class="tabular-nums text-[var(--foreground)]">${fmtBRL(cSt.whiteBase)}</strong>
-            </div>
+          <div class="text-[var(--muted-foreground)]">
+            Base bruta acumulada no período selecionado
           </div>
         </div>
 
         <!-- Card 2: Total de Comissão -->
         <div class="rounded-xl border bg-[var(--card)] p-5 flex flex-col justify-between gap-4 shadow-xs" style="border-color: rgba(125,107,145,0.45); border-top: 4px solid #7C3AED;">
-          <div class="space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <h3 class="kpi-title">Total de Comissão ${periodWord}</h3>
-              <span class="badge-planos rounded-full px-2.5 py-0.5 font-semibold tabular-nums">${fmtRate(cSt.rate)}</span>
-            </div>
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="kpi-title">Total de Comissão ${periodWord}</h3>
+            <span class="badge-planos rounded-full px-2.5 py-0.5 font-semibold tabular-nums">${fmtRate(cSt.rate)}</span>
+          </div>
+          <div class="py-2">
             <div class="kpi-number font-bold tracking-tight tabular-nums" style="color:#6D28D9;">${fmtBRL(cSt.totalComm)}</div>
           </div>
-          <div class="rounded-lg border border-[var(--border)]/80 bg-[var(--background)]/65 p-3 space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-[var(--muted-foreground)]">Sobre Linhas Azuis</span>
-              <strong class="tabular-nums text-[var(--foreground)]">${fmtBRL(cSt.blueComm)}</strong>
-            </div>
-            <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--border)]/60">
-              <span class="text-[var(--muted-foreground)]">Sobre Linhas Brancas</span>
-              <strong class="tabular-nums text-[var(--foreground)]">${fmtBRL(cSt.whiteComm)}</strong>
-            </div>
+          <div class="text-[var(--muted-foreground)] tabular-nums">
+            ${fmtRate(cSt.rate)} sobre ${fmtBRL(cSt.totalBase)}
           </div>
         </div>
 
@@ -6852,9 +6887,9 @@ async function parseXlsxFile(file) {
       if (normText(b) === 'planos') {
         // NUNCA ler cells.F (coluna verde = total líquido dos recebimentos do mês na linha 2)!
         // Ler exclusivamente as colunas de faturamento bruto: Valor fechado (C), Valor pago (D) e A receber (E).
-        const pVf = Math.round((Number(cells.C) || 0) * 100) / 100;
-        const pVp = Math.round((Number(cells.D) || 0) * 100) / 100;
-        const pAr = Math.round((Number(cells.E) || 0) * 100) / 100;
+        const pVf = parseExcelNumeric(cells.C);
+        const pVp = parseExcelNumeric(cells.D);
+        const pAr = parseExcelNumeric(cells.E);
         const pGross = (pVp + pAr) > 0 ? Math.round((pVp + pAr) * 100) / 100 : pVf;
         if (pGross > 0) {
           const rowVp = pVp > 0 ? pVp : (pAr > 0 ? 0 : pGross);
@@ -6876,13 +6911,13 @@ async function parseXlsxFile(file) {
         pendingPlanos = [];
       }
 
-      const vf = Math.round((Number(cells.C) || 0) * 100) / 100;
-      const vp = Math.round((Number(cells.D) || 0) * 100) / 100;
-      const ar = Math.round((Number(cells.E) || 0) * 100) / 100;
+      const vf = parseExcelNumeric(cells.C);
+      const vp = parseExcelNumeric(cells.D);
+      const ar = parseExcelNumeric(cells.E);
       let liq = null;
       if (colMap.hasLiq) {
         const fv = cells.F;
-        liq = (fv !== null && fv !== undefined && String(fv).trim() !== '') ? Math.round((Number(fv) || 0) * 100) / 100 : 0;
+        liq = (fv !== null && fv !== undefined && String(fv).trim() !== '') ? parseExcelNumeric(fv) : 0;
       }
       const orig = String(cells[colMap.orig] || '').trim();
       let fech = String(cells[colMap.fech] || '').trim();
