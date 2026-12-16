@@ -584,8 +584,8 @@
         <div class="flex flex-wrap items-center gap-2">
           <label for="period-preset-select" class="font-medium text-[var(--muted-foreground)]">Período:</label>
           <select id="period-preset-select" onchange="onPeriodPresetSelect(this.value)" class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-1.5 font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] cursor-pointer">
-            <option value="today" selected="">Hoje</option>
-            <option value="current_month">Mês atual</option>
+            <option value="current_month" selected="">Mês atual</option>
+            <option value="today">Hoje</option>
             <option value="prev_month">Mês anterior</option>
             <option value="last_30">Últimos 30 dias</option>
             <option value="year_2026">Ano 2026</option>
@@ -593,6 +593,11 @@
             <option value="year_2024">Ano 2024</option>
             <option value="custom">Personalizado</option>
           </select>
+          <button id="btn-save-default-filter" type="button" onclick="saveDefaultPeriodFilterToGitHub()"
+            class="hidden rounded-lg border border-[var(--primary)]/40 bg-[var(--primary)]/10 text-[var(--primary)] px-2.5 py-1 text-[11px] font-semibold hover:bg-[var(--primary)] hover:text-[var(--primary-foreground)] transition cursor-pointer">
+            Salvar padrão
+          </button>
+          <span id="filter-default-status" class="hidden text-[11px] text-[var(--muted-foreground)]"></span>
         </div>
 
         <div class="flex flex-wrap items-center justify-between sm:justify-start gap-2">
@@ -2184,7 +2189,8 @@ function sanitizeProfileForUserVault(user) {
 
 const state = {
   tab: 'overview',
-  preset: 'today',
+  preset: 'current_month',
+  hasUrlDates: false,
   dateStart: '2026-12-01',
   dateEnd: '2026-12-11',
   compositionPeriod: 'today', // 'today' | 'month'
@@ -2753,9 +2759,240 @@ function getCurrentMonthBounds() {
   return { start, end, ym: `${y}-${String(m).padStart(2, '0')}`, label, shortLabel };
 }
 
+const FILTERS_CONFIG_PATH = 'config/filtros.json';
+const VALID_DEFAULT_PERIOD_PRESETS = ['current_month', 'today', 'prev_month', 'last_30', 'year_2026', 'year_2025', 'year_2024'];
+const PERIOD_PRESET_LABELS = {
+  current_month: 'Mês atual',
+  today: 'Hoje',
+  prev_month: 'Mês anterior',
+  last_30: 'Últimos 30 dias',
+  year_2026: 'Ano 2026',
+  year_2025: 'Ano 2025',
+  year_2024: 'Ano 2024'
+};
+let FILTERS_REMOTE = { defaultPreset: 'current_month', updatedAt: '', sha: '', loaded: false };
+let FILTERS_SAVING = false;
+let FILTERS_USER_TOUCHED = false;
+let FILTERS_STATUS_OVERRIDE = null; // { msg, tone } | null
+
+function normalizeDefaultPeriodPreset(val) {
+  const s = String(val || '').trim();
+  return VALID_DEFAULT_PERIOD_PRESETS.includes(s) ? s : 'current_month';
+}
+
+function getDefaultPeriodPreset() {
+  return normalizeDefaultPeriodPreset(FILTERS_REMOTE?.defaultPreset);
+}
+
+function setDefaultFilterStatus(msg, tone = 'muted') {
+  const el = document.getElementById('filter-default-status');
+  if (!el) return;
+  if (!SESSION.isAdmin || !msg) {
+    el.textContent = '';
+    el.classList.add('hidden');
+    return;
+  }
+  const toneCls = tone === 'ok'
+    ? 'text-emerald-700 font-semibold'
+    : tone === 'saving'
+      ? 'text-[var(--primary)] font-semibold'
+      : tone === 'error'
+        ? 'text-red-600 font-semibold'
+        : 'text-[var(--muted-foreground)]';
+  el.className = `text-[11px] ${toneCls}`;
+  el.textContent = msg;
+}
+
+function updateDefaultFilterControlsUI() {
+  const btn = document.getElementById('btn-save-default-filter');
+  const savedPreset = getDefaultPeriodPreset();
+  const isSaveable = VALID_DEFAULT_PERIOD_PRESETS.includes(state.preset);
+  const differs = isSaveable && state.preset !== savedPreset;
+
+  if (btn) {
+    const showBtn = SESSION.isAdmin && differs;
+    btn.classList.toggle('hidden', !showBtn);
+    btn.disabled = FILTERS_SAVING;
+    btn.classList.toggle('opacity-60', FILTERS_SAVING);
+    btn.title = `Salvar "${PERIOD_PRESET_LABELS[state.preset] || state.preset}" como filtro padrão de abertura no GitHub`;
+  }
+
+  if (FILTERS_STATUS_OVERRIDE) {
+    setDefaultFilterStatus(FILTERS_STATUS_OVERRIDE.msg, FILTERS_STATUS_OVERRIDE.tone);
+  } else if (SESSION.isAdmin && !differs && FILTERS_REMOTE.loaded) {
+    setDefaultFilterStatus(`Padrão: ${PERIOD_PRESET_LABELS[savedPreset] || savedPreset}`, 'muted');
+  } else {
+    setDefaultFilterStatus('', 'muted');
+  }
+}
+
+async function loadFiltersRemoteConfig(applyIfUntouched = false) {
+  const repo = normalizeGitHubRepo(GH_CONFIG?.repo || detectDefaultGitHubRepo());
+  const branch = (GH_CONFIG?.branch || 'main').trim() || 'main';
+  const token = GH_CONFIG?.token || '';
+  const ts = Date.now();
+  let parsed = null;
+  let sha = '';
+
+  // 1) Leitura direta da API do GitHub (sem cache e sem esperar rebuild do GitHub Pages)
+  if (repo && /^[^/\s]+\/[^/\s]+$/.test(repo)) {
+    try {
+      const headers = { 'Accept': 'application/vnd.github+json' };
+      if (token) headers['Authorization'] = 'Bearer ' + token;
+      const res = await fetch(
+        `https://api.github.com/repos/${repo}/contents/${FILTERS_CONFIG_PATH}?ref=${encodeURIComponent(branch)}&_t=${ts}`,
+        { headers, cache: 'no-store' }
+      );
+      if (res.ok) {
+        const j = await res.json();
+        if (j && j.content) {
+          parsed = JSON.parse(base64ToUtf8(j.content));
+          sha = j.sha || '';
+        }
+      }
+    } catch {}
+  }
+
+  // 2) Fallback: arquivo relativo no mesmo domínio (sem cache)
+  if (!parsed) {
+    try {
+      const res = await fetch(`./${FILTERS_CONFIG_PATH}?_t=${ts}`, { cache: 'no-store' });
+      if (res.ok) parsed = await res.json();
+    } catch {}
+  }
+
+  if (!parsed || typeof parsed !== 'object') {
+    updateDefaultFilterControlsUI();
+    return false;
+  }
+
+  const nextPreset = normalizeDefaultPeriodPreset(parsed.defaultPreset);
+  FILTERS_REMOTE = {
+    defaultPreset: nextPreset,
+    updatedAt: parsed.updatedAt || '',
+    sha: sha || FILTERS_REMOTE.sha || '',
+    loaded: true
+  };
+
+  if (applyIfUntouched && !FILTERS_USER_TOUCHED && !state.hasUrlDates && state.preset !== nextPreset) {
+    applyDatePreset(nextPreset);
+  } else {
+    updateDefaultFilterControlsUI();
+  }
+  return true;
+}
+
+async function saveDefaultPeriodFilterToGitHub(presetOverride) {
+  if (!SESSION.isAdmin) {
+    showToast('Somente o Administrador pode alterar o filtro padrão global no GitHub.', true);
+    return false;
+  }
+  const targetPreset = normalizeDefaultPeriodPreset(presetOverride || state.preset);
+  if (FILTERS_SAVING) return false;
+
+  if (!isGitHubConfigured()) {
+    FILTERS_STATUS_OVERRIDE = { msg: 'Conecte o GitHub (em Publicar) para salvar o padrão.', tone: 'error' };
+    updateDefaultFilterControlsUI();
+    showToast('Conecte o GitHub (em Publicar) para salvar o filtro padrão no repositório.', true);
+    if (typeof openShareModal === 'function') openShareModal(true);
+    return false;
+  }
+
+  FILTERS_SAVING = true;
+  FILTERS_STATUS_OVERRIDE = { msg: 'Salvando padrão no GitHub...', tone: 'saving' };
+  updateDefaultFilterControlsUI();
+
+  const repo = normalizeGitHubRepo(GH_CONFIG.repo);
+  const branch = (GH_CONFIG.branch || 'main').trim() || 'main';
+  const token = GH_CONFIG.token;
+  const apiUrl = `https://api.github.com/repos/${repo}/contents/${FILTERS_CONFIG_PATH}`;
+  const headers = {
+    'Authorization': 'Bearer ' + token,
+    'Accept': 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28'
+  };
+
+  try {
+    const fetchSha = async () => {
+      const r = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}&_t=${Date.now()}`, { headers, cache: 'no-store' });
+      if (r.status === 404) return undefined;
+      if (r.status === 401 || r.status === 403) {
+        throw new Error('Token sem permissão Contents (Read and write).');
+      }
+      if (!r.ok) throw new Error(`Falha ao consultar GitHub (HTTP ${r.status}).`);
+      const j = await r.json();
+      return j.sha;
+    };
+
+    const putConfig = async (sha) => {
+      const payload = {
+        defaultPreset: targetPreset,
+        updatedAt: new Date().toISOString()
+      };
+      const jsonStr = JSON.stringify(payload, null, 2) + '\n';
+      const lbl = PERIOD_PRESET_LABELS[targetPreset] || targetPreset;
+      const body = {
+        message: `Atualiza filtro padrão de período (${lbl})`,
+        content: utf8ToBase64(jsonStr),
+        branch
+      };
+      if (sha) body.sha = sha;
+      const res = await fetch(apiUrl, {
+        method: 'PUT',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      return { res, payload };
+    };
+
+    let sha = await fetchSha();
+    let { res: putRes, payload } = await putConfig(sha);
+
+    // Retry automático 1 vez em caso de conflito de SHA (409/422)
+    if (putRes.status === 409 || putRes.status === 422) {
+      sha = await fetchSha();
+      ({ res: putRes, payload } = await putConfig(sha));
+    }
+
+    if (!putRes.ok) {
+      let errMsg = `Erro ao salvar no GitHub (HTTP ${putRes.status}).`;
+      try {
+        const ej = await putRes.json();
+        if (putRes.status === 401 || putRes.status === 403) {
+          errMsg = 'Sem permissão de escrita no repositório (Contents → Read and write).';
+        } else if (ej && ej.message) {
+          errMsg = ej.message;
+        }
+      } catch {}
+      throw new Error(errMsg);
+    }
+
+    const resJson = await putRes.json();
+    FILTERS_REMOTE = {
+      defaultPreset: targetPreset,
+      updatedAt: payload.updatedAt,
+      sha: resJson?.content?.sha || '',
+      loaded: true
+    };
+    FILTERS_STATUS_OVERRIDE = { msg: `✓ Padrão salvo no GitHub (${PERIOD_PRESET_LABELS[targetPreset] || targetPreset})`, tone: 'ok' };
+    showToast(`✓ Filtro padrão "${PERIOD_PRESET_LABELS[targetPreset] || targetPreset}" salvo no GitHub para todos os dispositivos!`);
+    return true;
+  } catch (err) {
+    FILTERS_STATUS_OVERRIDE = { msg: 'Erro: ' + (err.message || 'Falha ao salvar no GitHub.'), tone: 'error' };
+    showToast('Erro ao salvar filtro padrão no GitHub: ' + (err.message || 'Tente novamente.'), true);
+    return false;
+  } finally {
+    FILTERS_SAVING = false;
+    updateDefaultFilterControlsUI();
+  }
+}
+
 function onPeriodPresetSelect(val) {
+  FILTERS_USER_TOUCHED = true;
+  FILTERS_STATUS_OVERRIDE = null;
   if (val === 'custom') {
     state.preset = 'custom';
+    updateDefaultFilterControlsUI();
     const ds = document.getElementById('date-start');
     if (ds) ds.focus();
     return;
@@ -2764,49 +3001,53 @@ function onPeriodPresetSelect(val) {
 }
 
 function applyDatePreset(preset) {
-  state.preset = preset;
+  state.preset = preset || getDefaultPeriodPreset();
   const maxD = META.maxDate || getLocalTodayISO();
   const maxY = parseInt(maxD.slice(0,4), 10);
   const maxM = parseInt(maxD.slice(5,7), 10);
 
-  if (preset === 'today') {
+  if (state.preset === 'today') {
     const todayIso = getLocalTodayISO();
     state.dateStart = todayIso;
     state.dateEnd = todayIso;
-  } else if (preset === 'current_month') {
+  } else if (state.preset === 'current_month') {
     const mb = getCurrentMonthBounds();
     state.dateStart = mb.start;
     state.dateEnd = maxD >= mb.start && maxD <= mb.end ? maxD : mb.end;
-  } else if (preset === 'prev_month') {
+  } else if (state.preset === 'prev_month') {
     let pm = maxM - 1, py = maxY;
     if (pm === 0) { pm = 12; py--; }
     const lastDay = new Date(py, pm, 0).getDate();
     state.dateStart = `${py}-${String(pm).padStart(2,'0')}-01`;
     state.dateEnd = `${py}-${String(pm).padStart(2,'0')}-${String(lastDay).padStart(2,'0')}`;
-  } else if (preset === 'last_30') {
+  } else if (state.preset === 'last_30') {
     const dt = new Date(maxD + 'T12:00:00');
     dt.setDate(dt.getDate() - 29);
     state.dateStart = dt.toISOString().slice(0, 10);
     state.dateEnd = maxD;
-  } else if (preset === 'year_2026') {
+  } else if (state.preset === 'year_2026') {
     state.dateStart = '2026-01-01';
     state.dateEnd = maxD;
-  } else if (preset === 'year_2025') {
+  } else if (state.preset === 'year_2025') {
     state.dateStart = '2025-01-01';
     state.dateEnd = '2025-12-31';
-  } else if (preset === 'year_2024') {
+  } else if (state.preset === 'year_2024') {
     state.dateStart = '2024-04-01';
     state.dateEnd = '2024-12-31';
   }
   const sel = document.getElementById('period-preset-select');
   if (sel) sel.value = state.preset;
-  document.getElementById('date-start').value = state.dateStart;
-  document.getElementById('date-end').value = state.dateEnd;
+  const dsEl = document.getElementById('date-start');
+  if (dsEl) dsEl.value = state.dateStart;
+  const deEl = document.getElementById('date-end');
+  if (deEl) deEl.value = state.dateEnd;
   state.page = 1;
   renderAll();
 }
 
 function onManualDateChange() {
+  FILTERS_USER_TOUCHED = true;
+  FILTERS_STATUS_OVERRIDE = null;
   state.preset = 'custom';
   const sel = document.getElementById('period-preset-select');
   if (sel) sel.value = 'custom';
@@ -3072,9 +3313,16 @@ function renderChrome() {
     }
   }
 
-  // Sync period dropdown
+  // Sync period dropdown & date inputs consistently across desktop/tablet/mobile
   const pSel = document.getElementById('period-preset-select');
-  if (pSel) pSel.value = state.preset || 'today';
+  if (pSel) pSel.value = state.preset || getDefaultPeriodPreset();
+  const dsEl = document.getElementById('date-start');
+  if (dsEl && state.dateStart) dsEl.value = state.dateStart;
+  const deEl = document.getElementById('date-end');
+  if (deEl && state.dateEnd) deEl.value = state.dateEnd;
+  if (typeof updateDefaultFilterControlsUI === 'function') {
+    updateDefaultFilterControlsUI();
+  }
 
   if (isStaffSimple) return;
 
@@ -8226,7 +8474,7 @@ async function handleFileSelect(file) {
 
     stEl.innerHTML = `<div class="font-medium">Salvando cópia criptografada neste navegador...</div>`;
     await markUnpublishedChanges();
-    applyDatePreset('today');
+    applyDatePreset(getDefaultPeriodPreset());
 
     const blueCnt = ALL_RECORDS.filter(r => r.color === 'B').length;
     const prevCnt = ALL_RECORDS.filter(r => r.color === 'W' || r.color === 'Y').length;
@@ -8818,8 +9066,8 @@ function startImpersonation(userId) {
   const isStaffSimple = isStaffSimpleCommissionProfile(user);
   const effComm = getEffectiveCommissionConfig(user);
   const nextTab = (isStaffSimple || (allowed.includes('commissions') && effComm?.enabled)) ? 'commissions' : allowed[0];
-  if (isStaffSimple && state.preset === 'today') {
-    applyDatePreset('current_month');
+  if (!FILTERS_USER_TOUCHED) {
+    applyDatePreset(getDefaultPeriodPreset());
   } else {
     renderChrome();
   }
@@ -9100,7 +9348,7 @@ function buildStandaloneHtmlString(authVaultStr) {
     'users-list-container', 'ue-dentists-list', 'ue-closedby-list', 'ue-live-preview',
     'ms-dentist', 'ms-payment', 'ms-origin', 'ms-closedBy', 'active-chips', 'upload-status',
     'impersonation-text', 'header-user-badge', 'gh-publish-feedback', 'gh-config-feedback',
-    'banner-publish-status', 'users-publish-status', 'toast-notification', 'upload-gh-repo-label'
+    'banner-publish-status', 'users-publish-status', 'toast-notification', 'upload-gh-repo-label', 'filter-default-status'
   ];
   wipeIds.forEach(id => {
     const el = clone.querySelector('#' + id);
@@ -10494,6 +10742,8 @@ function lockDashboard() {
   GH_CONFIG_OPEN = false;
   COMM_GOALS_DIRTY = { maria: false, paula: false, monique: false };
   PROJ_WD_DIRTY = false;
+  FILTERS_USER_TOUCHED = false;
+  FILTERS_STATUS_OVERRIDE = null;
   SESSION.isRealAdmin = false;
   SESSION.isAdmin = false;
   SESSION.impersonatingUser = null;
@@ -10573,6 +10823,9 @@ async function finishSessionBoot(compact, remember, savedCreds) {
   ls.classList.remove('flex');
 
   const hasUrlDates = applyUrlFilters(params);
+  state.hasUrlDates = hasUrlDates;
+  FILTERS_USER_TOUCHED = false;
+  FILTERS_STATUS_OVERRIDE = null;
   const allowed = getAllowedTabs();
   const prof = getEffectiveProfile();
   const isStaffSimple = !SESSION.isAdmin && isStaffSimpleCommissionProfile(prof);
@@ -10586,11 +10839,14 @@ async function finishSessionBoot(compact, remember, savedCreds) {
   }
 
   if (!hasUrlDates) {
-    applyDatePreset(isStaffSimple ? 'current_month' : 'today');
+    applyDatePreset(getDefaultPeriodPreset());
   } else {
     renderChrome();
   }
   switchTab(state.tab);
+  if (typeof loadFiltersRemoteConfig === 'function') {
+    loadFiltersRemoteConfig(true);
+  }
   if (typeof loadProjRemoteConfig === 'function') {
     loadProjRemoteConfig(true);
   }
@@ -10800,6 +11056,15 @@ async function init() {
 }
 
 window.addEventListener('themechange', () => { if (ALL_RECORDS.length > 0) renderActiveTab(); });
+window.addEventListener('pageshow', (ev) => {
+  if (ALL_RECORDS.length > 0) {
+    const pSel = document.getElementById('period-preset-select');
+    if (pSel) pSel.value = state.preset || getDefaultPeriodPreset();
+    if (ev && ev.persisted && typeof loadFiltersRemoteConfig === 'function') {
+      loadFiltersRemoteConfig(true);
+    }
+  }
+});
 window.addEventListener('DOMContentLoaded', init);
 </script>
 
