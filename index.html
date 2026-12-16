@@ -1736,15 +1736,37 @@
         </div>
       </div>
 
-      <!-- 4. Resumo Rápido para WhatsApp -->
-      <div class="rounded-xl border border-[var(--border)] bg-[var(--background)]/60 p-4 space-y-2.5">
-        <div class="flex items-center justify-between gap-2">
-          <div class="text-xs font-semibold">Resumo para WhatsApp (do filtro atual)</div>
-          <button id="btn-copy-wa" type="button" onclick="copyWhatsAppSummary()" class="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1 text-xs font-medium hover:border-[var(--primary)] cursor-pointer">
-            Copiar texto
-          </button>
+      <!-- 4. Resumo Diário para WhatsApp (Card de Imagem + Texto) -->
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--background)]/60 p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="space-y-0.5">
+            <div class="text-xs font-semibold">Resumo Diário para WhatsApp (Card + Mensagem)</div>
+            <div id="wa-summary-meta-hint" class="text-[11px] text-[var(--muted-foreground)]"></div>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <label for="wa-summary-date" class="text-[11px] text-[var(--muted-foreground)]">Data:</label>
+            <input id="wa-summary-date" type="date" onchange="onWhatsAppSummaryDateChange(this.value)" class="rounded-lg border border-[var(--border)] bg-[var(--card)] px-2 py-1 text-xs text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]">
+          </div>
         </div>
-        <textarea id="wa-summary-text" rows="8" readonly="" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] p-2.5 text-xs font-mono text-[var(--foreground)] focus:outline-none"></textarea>
+
+        <!-- Preview do Card de Imagem -->
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 flex flex-col items-center gap-3">
+          <canvas id="wa-summary-canvas" width="1080" height="1160" class="w-full max-w-[360px] h-auto rounded-xl border border-[var(--border)] shadow-xs"></canvas>
+          <div class="flex flex-wrap items-center justify-center gap-2 w-full">
+            <button id="btn-download-wa-card" type="button" onclick="downloadWhatsAppSummaryCard()" class="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] px-3 py-1.5 text-xs font-semibold hover:opacity-90 transition cursor-pointer shadow-xs">
+              <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"></path></svg>
+              <span>Baixar Imagem (PNG)</span>
+            </button>
+            <button id="btn-share-wa" type="button" onclick="shareWhatsAppSummary()" class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/12 text-emerald-700 px-3 py-1.5 text-xs font-semibold hover:bg-emerald-500/20 transition cursor-pointer">
+              <span>Enviar no WhatsApp</span>
+            </button>
+            <button id="btn-copy-wa" type="button" onclick="copyWhatsAppSummary()" class="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs font-medium hover:border-[var(--primary)] cursor-pointer">
+              Copiar texto
+            </button>
+          </div>
+        </div>
+
+        <textarea id="wa-summary-text" rows="12" readonly="" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] p-2.5 text-xs font-mono text-[var(--foreground)] focus:outline-none"></textarea>
       </div>
     </div>
   </div>
@@ -8397,6 +8419,7 @@ function buildStandaloneHtmlString(authVaultStr) {
 
   const wa = clone.querySelector('#wa-summary-text');
   if (wa) { wa.textContent = ''; wa.value = ''; }
+  resetText('wa-summary-meta-hint', '');
   clone.querySelectorAll('input').forEach(inp => {
     if (inp.type === 'checkbox' || inp.type === 'radio') return;
     inp.removeAttribute('value');
@@ -8552,49 +8575,457 @@ async function refreshShareOutputs() {
   await prepareDownloadAnchor();
 }
 
-function updateWhatsAppSummaryText() {
-  const profile = getEffectiveProfile();
+const WA_DASHBOARD_PUBLIC_URL = 'https://mariarezendedc-sys.github.io/painel-clinica/';
+let WA_SUMMARY_LOGO_IMG = null;
+let WA_LAST_SUMMARY_DATA = null;
+
+function fmtBRLWa(v) {
+  const n = Math.round((Number(v) || 0) * 100) / 100;
+  return 'R$ ' + n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function getWhatsAppTargetDate() {
+  const inp = document.getElementById('wa-summary-date');
+  if (inp && inp.value && /^\d{4}-\d{2}-\d{2}$/.test(inp.value)) return inp.value;
+  return state.dateEnd || META.maxDate || getTodayISO();
+}
+
+function computeDailySummaryForWhatsApp(targetDate) {
+  const dateIso = (targetDate && /^\d{4}-\d{2}-\d{2}$/.test(targetDate))
+    ? targetDate
+    : (state.dateEnd || META.maxDate || getTodayISO());
+  const dayRows = getFilteredRecords(dateIso, dateIso);
+  const st = computeStats(dayRows);
   const perms = getEffectivePerms();
-  const showLiq = Boolean(perms.metrics?.showLiquido);
-  const rows = getFilteredRecords();
-  const st = computeStats(rows);
-  const prevRange = getPrevPeriodRange(state.dateStart, state.dateEnd);
-  const prevRows = prevRange ? getFilteredRecords(prevRange.start, prevRange.end) : [];
-  const prevSt = computeStats(prevRows);
+  const showLiq = SESSION.isAdmin || Boolean(perms.metrics?.showLiquido);
 
-  const dMap = new Map();
-  for (const r of rows) {
-    if (r.color === 'P') continue;
-    if (!dMap.has(r.dentist)) dMap.set(r.dentist, { bruto: 0, novas: 0 });
-    const o = dMap.get(r.dentist);
-    o.bruto += r.bruto;
-    if (r.color === 'B') o.novas += (r.vf > 0 ? r.vf : r.bruto);
+  const ym = dateIso.slice(0, 7);
+  const projSt = computeProjectionMonth(ym);
+  const rawDailyGoal = (projSt.gapProfitPerDay !== null && isFinite(projSt.gapProfitPerDay))
+    ? projSt.gapProfitPerDay
+    : (projSt.gap0a0PerDay || 0);
+  const metaDiaria = Math.max(0, Math.round(rawDailyGoal * 100) / 100);
+
+  const faturamentoBruto = Math.round((st.bruto || 0) * 100) / 100;
+  const novasVendas = Math.round((st.novasVal || 0) * 100) / 100;
+  const caixaLiquido = Math.round(((showLiq ? st.liq : st.pago) || 0) * 100) / 100;
+
+  let metaPct = 0;
+  let faltaMeta = 0;
+  let metaAtingida = false;
+  if (metaDiaria <= 0.009) {
+    metaPct = 100;
+    faltaMeta = 0;
+    metaAtingida = true;
+  } else {
+    metaPct = Math.round((faturamentoBruto / metaDiaria) * 100);
+    faltaMeta = Math.max(0, Math.round((metaDiaria - faturamentoBruto) * 100) / 100);
+    metaAtingida = faltaMeta <= 0.009;
   }
-  const topD = Array.from(dMap.entries()).sort((a,b) => b[1].bruto - a[1].bruto).slice(0, 5);
 
-  let compLine = '';
-  if (prevRange && prevSt.bruto > 0) {
-    const p = ((st.bruto - prevSt.bruto) / prevSt.bruto) * 100;
-    compLine = `\n📊 *Comparativo vs ${prevRange.label} (${fmtDateBR(prevRange.start)} a ${fmtDateBR(prevRange.end)}):* ${p>0?'+':''}${p.toFixed(1).replace('.',',')}% (${fmtBRL(prevSt.bruto)})`;
+  return {
+    dateIso,
+    dateBR: fmtDateBR(dateIso),
+    faturamentoBruto,
+    novasVendas,
+    caixaLiquido,
+    metaDiaria,
+    workdays: projSt.workdays,
+    targetMarginPct: projSt.targetMarginPct,
+    metaPct,
+    faltaMeta,
+    metaAtingida
+  };
+}
+
+function buildWhatsAppSummaryMessage(data) {
+  const faltaTxt = data.metaAtingida
+    ? `${fmtBRLWa(0)} (Meta Atingida! 🎉)`
+    : fmtBRLWa(data.faltaMeta);
+
+  return `📊 *RESUMO DIÁRIO - DASHBOARD DE VENDAS* 📊
+📅 *Data:* ${data.dateBR}
+
+💰 *Faturamento Bruto:* ${fmtBRLWa(data.faturamentoBruto)}
+🚀 *Novas Vendas:* ${fmtBRLWa(data.novasVendas)}
+🏦 *Caixa Líquido:* ${fmtBRLWa(data.caixaLiquido)}
+
+🎯 *Meta Atingida:* ${data.metaPct}%
+📉 *Falta para a Meta:* ${faltaTxt}
+
+🔗 Acompanhe o painel em tempo real:
+${WA_DASHBOARD_PUBLIC_URL}`;
+}
+
+function loadClinicLogoForCanvas() {
+  return new Promise((resolve) => {
+    if (WA_SUMMARY_LOGO_IMG && WA_SUMMARY_LOGO_IMG.complete && WA_SUMMARY_LOGO_IMG.naturalWidth > 0) {
+      resolve(WA_SUMMARY_LOGO_IMG);
+      return;
+    }
+    try {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => { WA_SUMMARY_LOGO_IMG = img; resolve(img); };
+      img.onerror = () => resolve(null);
+      img.src = 'logo-clinica.jpg';
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+function drawRoundedRectPath(ctx, x, y, w, h, r) {
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rad);
+  ctx.arcTo(x + w, y + h, x, y + h, rad);
+  ctx.arcTo(x, y + h, x, y, rad);
+  ctx.arcTo(x, y, x + w, y, rad);
+  ctx.closePath();
+}
+
+async function renderWhatsAppSummaryCardCanvas(data) {
+  const canvas = document.getElementById('wa-summary-canvas');
+  if (!canvas || typeof canvas.getContext !== 'function') return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const W = 1080;
+  const H = 1160;
+  canvas.width = W;
+  canvas.height = H;
+
+  // Palette oficial: Verde Água (#66CDAA), Amarelo Manteiga (#F9E79F / #DFC45E), Roxo Anita Nova York (#7D6B91 / #6C5B7B)
+  const BG = '#F4F5F7';
+  const WHITE = '#FFFFFF';
+  const BORDER = '#E2E5EC';
+  const INK = '#1F2430';
+  const MUTED = '#5E6575';
+  const AQUA = '#66CDAA';
+  const AQUA_DARK = '#0F766E';
+  const BUTTER = '#F9E79F';
+  const BUTTER_BORDER = '#DFC45E';
+  const BUTTER_TEXT = '#7A5F0A';
+  const PURPLE = '#7D6B91';
+  const PURPLE_DARK = '#6C5B7B';
+  const EMERALD = '#059669';
+
+  // Outer background
+  ctx.fillStyle = BG;
+  ctx.fillRect(0, 0, W, H);
+
+  // Main Card Container
+  const cx = 44, cy = 44, cw = W - 88, ch = H - 88;
+  ctx.save();
+  drawRoundedRectPath(ctx, cx, cy, cw, ch, 32);
+  ctx.fillStyle = WHITE;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = BORDER;
+  ctx.stroke();
+
+  // Clip top tri-color accent stripe inside card
+  ctx.clip();
+  const stripeH = 14;
+  ctx.fillStyle = AQUA;
+  ctx.fillRect(cx, cy, cw / 3, stripeH);
+  ctx.fillStyle = BUTTER;
+  ctx.fillRect(cx + cw / 3, cy, cw / 3, stripeH);
+  ctx.fillStyle = PURPLE;
+  ctx.fillRect(cx + (2 * cw) / 3, cy, cw / 3 + 2, stripeH);
+  ctx.restore();
+
+  // Header: Logo + Title + Date Pill
+  const padX = cx + 52;
+  const headerY = cy + 54;
+  const logoSize = 110;
+  const logoImg = await loadClinicLogoForCanvas();
+
+  ctx.save();
+  drawRoundedRectPath(ctx, padX, headerY, logoSize, logoSize, 22);
+  ctx.fillStyle = '#F8F7FB';
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = BORDER;
+  ctx.stroke();
+  ctx.clip();
+  if (logoImg) {
+    ctx.drawImage(logoImg, padX, headerY, logoSize, logoSize);
+  } else {
+    ctx.fillStyle = PURPLE;
+    ctx.fillRect(padX, headerY, logoSize, logoSize);
+    ctx.fillStyle = WHITE;
+    ctx.font = 'bold 42px "Times New Roman", Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('CO', padX + logoSize / 2, headerY + logoSize / 2);
+  }
+  ctx.restore();
+
+  const textX = padX + logoSize + 28;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = INK;
+  ctx.font = 'bold 38px "Times New Roman", Times, Georgia, serif';
+  ctx.fillText('Resumo Diário - Dashboard de Vendas', textX, headerY + 46);
+
+  // Date badge
+  const dateLabel = `Data: ${data.dateBR}`;
+  ctx.font = 'bold 26px Calibri, "Segoe UI", Arial, sans-serif';
+  const badgeW = Math.max(240, ctx.measureText(dateLabel).width + 48);
+  const badgeY = headerY + 64;
+  drawRoundedRectPath(ctx, textX, badgeY, badgeW, 44, 22);
+  ctx.fillStyle = 'rgba(125, 107, 145, 0.13)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(125, 107, 145, 0.35)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = PURPLE_DARK;
+  ctx.fillText(dateLabel, textX + 24, badgeY + 30);
+
+  // Divider under header
+  const divY = headerY + logoSize + 32;
+  ctx.beginPath();
+  ctx.moveTo(padX, divY);
+  ctx.lineTo(cx + cw - 52, divY);
+  ctx.strokeStyle = BORDER;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  const innerW = cw - 104;
+
+  // Indicator 1: Faturamento Bruto (Full-width Hero Box — Verde Água)
+  const row1Y = divY + 34;
+  const row1H = 196;
+  ctx.save();
+  drawRoundedRectPath(ctx, padX, row1Y, innerW, row1H, 22);
+  ctx.fillStyle = '#F2FBF8';
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(102, 205, 170, 0.65)';
+  ctx.stroke();
+  ctx.clip();
+  ctx.fillStyle = AQUA;
+  ctx.fillRect(padX, row1Y, 12, row1H);
+  ctx.restore();
+
+  ctx.fillStyle = AQUA_DARK;
+  ctx.font = 'bold 24px Calibri, "Segoe UI", Arial, sans-serif';
+  ctx.fillText('FATURAMENTO BRUTO', padX + 38, row1Y + 56);
+  ctx.fillStyle = INK;
+  ctx.font = 'bold 64px Calibri, "Segoe UI", Arial, sans-serif';
+  ctx.fillText(fmtBRLWa(data.faturamentoBruto), padX + 38, row1Y + 144);
+
+  // Indicator 2 & 3: Novas Vendas (Roxo) + Caixa Líquido (Amarelo Manteiga)
+  const row2Y = row1Y + row1H + 28;
+  const row2H = 196;
+  const gap = 26;
+  const halfW = (innerW - gap) / 2;
+
+  // Card 2: Novas Vendas
+  ctx.save();
+  drawRoundedRectPath(ctx, padX, row2Y, halfW, row2H, 22);
+  ctx.fillStyle = '#F7F5FA';
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(125, 107, 145, 0.45)';
+  ctx.stroke();
+  ctx.clip();
+  ctx.fillStyle = PURPLE;
+  ctx.fillRect(padX, row2Y, halfW, 10);
+  ctx.restore();
+
+  ctx.fillStyle = PURPLE_DARK;
+  ctx.font = 'bold 23px Calibri, "Segoe UI", Arial, sans-serif';
+  ctx.fillText('NOVAS VENDAS', padX + 30, row2Y + 60);
+  ctx.fillStyle = INK;
+  ctx.font = 'bold 46px Calibri, "Segoe UI", Arial, sans-serif';
+  ctx.fillText(fmtBRLWa(data.novasVendas), padX + 30, row2Y + 138);
+
+  // Card 3: Caixa Líquido
+  const rightX = padX + halfW + gap;
+  ctx.save();
+  drawRoundedRectPath(ctx, rightX, row2Y, halfW, row2H, 22);
+  ctx.fillStyle = '#FEFCF2';
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = BUTTER_BORDER;
+  ctx.stroke();
+  ctx.clip();
+  ctx.fillStyle = BUTTER;
+  ctx.fillRect(rightX, row2Y, halfW, 10);
+  ctx.restore();
+
+  ctx.fillStyle = BUTTER_TEXT;
+  ctx.font = 'bold 23px Calibri, "Segoe UI", Arial, sans-serif';
+  ctx.fillText('CAIXA LÍQUIDO', rightX + 30, row2Y + 60);
+  ctx.fillStyle = INK;
+  ctx.font = 'bold 46px Calibri, "Segoe UI", Arial, sans-serif';
+  ctx.fillText(fmtBRLWa(data.caixaLiquido), rightX + 30, row2Y + 138);
+
+  // Indicator 4 & 5: Meta Diária Atingida (%) + Falta para Meta (R$) + Progress Bar
+  const row3Y = row2Y + row2H + 28;
+  const row3H = 266;
+  ctx.save();
+  drawRoundedRectPath(ctx, padX, row3Y, innerW, row3H, 22);
+  ctx.fillStyle = WHITE;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = BORDER;
+  ctx.stroke();
+  ctx.clip();
+  ctx.fillStyle = data.metaAtingida ? EMERALD : PURPLE;
+  ctx.fillRect(padX, row3Y, innerW, 10);
+  ctx.restore();
+
+  // Left half: Meta Diária Atingida (%)
+  ctx.fillStyle = MUTED;
+  ctx.font = 'bold 22px Calibri, "Segoe UI", Arial, sans-serif';
+  ctx.fillText('META DIÁRIA ATINGIDA', padX + 34, row3Y + 58);
+  ctx.fillStyle = data.metaAtingida ? EMERALD : PURPLE_DARK;
+  ctx.font = 'bold 62px Calibri, "Segoe UI", Arial, sans-serif';
+  ctx.fillText(`${data.metaPct}%`, padX + 34, row3Y + 134);
+
+  // Vertical subtle divider
+  ctx.beginPath();
+  ctx.moveTo(padX + innerW * 0.45, row3Y + 34);
+  ctx.lineTo(padX + innerW * 0.45, row3Y + 150);
+  ctx.strokeStyle = BORDER;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Right half: Falta para Meta (R$)
+  const mRightX = padX + innerW * 0.45 + 34;
+  ctx.fillStyle = MUTED;
+  ctx.font = 'bold 22px Calibri, "Segoe UI", Arial, sans-serif';
+  ctx.fillText('FALTA PARA A META', mRightX, row3Y + 58);
+  if (data.metaAtingida) {
+    ctx.fillStyle = EMERALD;
+    ctx.font = 'bold 44px Calibri, "Segoe UI", Arial, sans-serif';
+    ctx.fillText('Meta Atingida! 🎉', mRightX, row3Y + 130);
+  } else {
+    ctx.fillStyle = BUTTER_TEXT;
+    ctx.font = 'bold 48px Calibri, "Segoe UI", Arial, sans-serif';
+    ctx.fillText(fmtBRLWa(data.faltaMeta), mRightX, row3Y + 132);
   }
 
-  const commLine = (!SESSION.isAdmin && profile.commission?.enabled)
-    ? `\n💵 *Comissão (${fmtRate(profile.commission.rate)}):* ${fmtBRL(computeCommissionStats(rows, profile.commission).totalComm)}`
-    : '';
+  // Progress bar inside row 3
+  const barX = padX + 34;
+  const barY = row3Y + 178;
+  const barW = innerW - 68;
+  const barH = 26;
+  drawRoundedRectPath(ctx, barX, barY, barW, barH, 13);
+  ctx.fillStyle = '#ECEEF2';
+  ctx.fill();
 
-  const linkLine = CURRENT_SHARE_LINK
-    ? `\n🔗 *Abrir painel interativo (acesso com login e senha):*\n${CURRENT_SHARE_LINK}`
-    : '';
+  const fillRatio = Math.max(0, Math.min(1, data.metaPct / 100));
+  if (fillRatio > 0) {
+    const fillW = Math.max(26, barW * fillRatio);
+    ctx.save();
+    drawRoundedRectPath(ctx, barX, barY, Math.min(barW, fillW), barH, 13);
+    if (data.metaAtingida) {
+      ctx.fillStyle = EMERALD;
+    } else {
+      const grad = ctx.createLinearGradient(barX, barY, barX + barW, barY);
+      grad.addColorStop(0, AQUA);
+      grad.addColorStop(1, PURPLE);
+      ctx.fillStyle = grad;
+    }
+    ctx.fill();
+    ctx.restore();
+  }
 
-  const msg = `🦷 *Dashboard de Vendas — ${SESSION.isAdmin ? 'Clínica Odontológica' : profile.name}*
-📅 Período: *${fmtDateBR(state.dateStart)} a ${fmtDateBR(state.dateEnd)}*
+  // Reference caption below bar
+  ctx.fillStyle = MUTED;
+  ctx.font = '21px Calibri, "Segoe UI", Arial, sans-serif';
+  ctx.fillText(
+    `Meta diária de referência (${data.workdays} dias úteis • ${data.targetMarginPct}% lucro): ${fmtBRLWa(data.metaDiaria)}/dia`,
+    barX,
+    barY + 58
+  );
 
-💰 *Faturamento Bruto:* ${fmtBRL(st.bruto)}${showLiq ? `\n✅ *Caixa:* ${fmtBRL(st.liq)}` : `\n✅ *Valor Pago:* ${fmtBRL(st.pago)}`}
-🟢 *Novas Vendas:* ${fmtBRL(st.novasVal)} (${st.novasCnt} vendas | ticket ${fmtBRL(st.ticketNovas)})
-🟡 *Repasse do Cartão:* ${fmtBRL(st.prevVal)} (Cartão: ${fmtBRL(st.yellowVal)} | Outros: ${fmtBRL(st.whiteVal)})${st.planosVal > 0 ? `\n🟣 *Planos (Convênios):* ${fmtBRL(st.planosVal)}` : ''}${commLine}${compLine}
-${SESSION.isAdmin && topD.length ? `\n👩‍⚕️ *Por Dentista (Bruto | Novas Vendas):*\n${topD.map(([n, v]) => `• ${n}: ${fmtBRL(v.bruto)} (Novas: ${fmtBRL(v.novas)})`).join('\n')}` : ''}${linkLine}`;
+  // Footer
+  ctx.fillStyle = MUTED;
+  ctx.font = '21px Calibri, "Segoe UI", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('mariarezendedc-sys.github.io/painel-clinica', W / 2, cy + ch - 28);
+  ctx.textAlign = 'left';
+}
 
-  document.getElementById('wa-summary-text').value = msg;
+function updateWhatsAppSummaryText(explicitDate = null) {
+  const dateInp = document.getElementById('wa-summary-date');
+  const targetDate = explicitDate || getWhatsAppTargetDate();
+  if (dateInp && !explicitDate) dateInp.value = targetDate;
+
+  const data = computeDailySummaryForWhatsApp(targetDate);
+  WA_LAST_SUMMARY_DATA = data;
+
+  const msg = buildWhatsAppSummaryMessage(data);
+  const ta = document.getElementById('wa-summary-text');
+  if (ta) ta.value = msg;
+
+  const hintEl = document.getElementById('wa-summary-meta-hint');
+  if (hintEl) {
+    hintEl.textContent = `Meta diária da Projeção (${data.workdays} dias úteis • ${data.targetMarginPct}% lucro): ${fmtBRLWa(data.metaDiaria)}/dia`;
+  }
+
+  renderWhatsAppSummaryCardCanvas(data);
+}
+
+function onWhatsAppSummaryDateChange(val) {
+  updateWhatsAppSummaryText(val);
+}
+
+function downloadWhatsAppSummaryCard() {
+  const canvas = document.getElementById('wa-summary-canvas');
+  if (!canvas) return;
+  const dateSlug = (WA_LAST_SUMMARY_DATA?.dateBR || 'hoje').replace(/\//g, '-');
+  try {
+    const dataUrl = canvas.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = `resumo-diario-${dateSlug}.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    showToast('✓ Card de imagem baixado! Agora envie no WhatsApp junto com o texto.');
+  } catch (err) {
+    showToast('Não foi possível exportar a imagem neste navegador. Tente novamente pelo link publicado.', true);
+  }
+}
+
+async function shareWhatsAppSummary() {
+  const txt = document.getElementById('wa-summary-text')?.value || '';
+  const canvas = document.getElementById('wa-summary-canvas');
+  const dateSlug = (WA_LAST_SUMMARY_DATA?.dateBR || 'hoje').replace(/\//g, '-');
+
+  // Em celulares compatíveis, compartilha o Card PNG + Texto juntos em 1 toque via Web Share API
+  if (canvas && navigator.share && navigator.canShare) {
+    try {
+      const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+      if (blob) {
+        const file = new File([blob], `resumo-diario-${dateSlug}.png`, { type: 'image/png' });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            title: 'Resumo Diário - Dashboard de Vendas',
+            text: txt,
+            files: [file]
+          });
+          return;
+        }
+      }
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+    }
+  }
+
+  // Fallback desktop/navegadores sem Web Share de arquivos: baixa a imagem e abre WhatsApp Web com o texto pronto
+  downloadWhatsAppSummaryCard();
+  await copyTextRobust(txt);
+  const waUrl = `https://wa.me/?text=${encodeURIComponent(txt)}`;
+  window.open(waUrl, '_blank', 'noopener,noreferrer');
 }
 
 // ============================================================
@@ -9226,10 +9657,15 @@ async function openShareModal(openGitHubCfg = false) {
     ? 'Compartilhar & Publicar Dashboard'
     : 'Resumo para WhatsApp';
   document.getElementById('share-modal-subtitle').textContent = SESSION.isAdmin
-    ? 'Publique diretamente no GitHub com 1 clique ou baixe o arquivo criptografado para subir manualmente.'
-    : 'Copie o resumo do período selecionado para enviar no WhatsApp.';
+    ? 'Publique diretamente no GitHub com 1 clique ou compartilhe o Resumo Diário (card + texto) no WhatsApp.'
+    : 'Baixe o card e copie o resumo diário para enviar no WhatsApp.';
+  const waDateInp = document.getElementById('wa-summary-date');
+  if (waDateInp) waDateInp.value = state.dateEnd || META.maxDate || getTodayISO();
   updateGitHubUI();
   openModal('modal-share');
+  if (typeof loadProjRemoteConfig === 'function' && !PROJ_REMOTE_CONFIG.loaded) {
+    await loadProjRemoteConfig(false);
+  }
   await refreshShareOutputs();
 }
 
