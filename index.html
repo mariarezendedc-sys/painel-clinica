@@ -2856,6 +2856,9 @@ function switchTab(tab) {
   if (tab === 'projection' && !PROJ_WD_DIRTY && typeof loadProjRemoteConfig === 'function') {
     loadProjRemoteConfig(true);
   }
+  if (tab === 'commissions' && typeof loadCommGoalsRemoteConfig === 'function') {
+    loadCommGoalsRemoteConfig(true);
+  }
 }
 
 function setMetricMode(m) {
@@ -3750,7 +3753,316 @@ function buildStaffGoalOutputHtml(goalRaw, totalBase, rate) {
   `;
 }
 
+const COMM_GOALS_CONFIG_PATH = 'config/comissoes.json';
+let COMM_GOALS_REMOTE = { values: { maria: 0, paula: 0, monique: 0 }, updatedAt: '', sha: '', loaded: false };
+let COMM_GOALS_SAVING = false;
+let COMM_GOALS_DIRTY = { maria: false, paula: false, monique: false };
+
+function resolveCommissionGoalUserKey(profileOrKey) {
+  if (typeof profileOrKey === 'string') {
+    const k = normText(profileOrKey);
+    if (k.includes('maria')) return 'maria';
+    if (k.includes('monique')) return 'monique';
+    if (k.includes('paula')) return 'paula';
+    return k || 'staff';
+  }
+  if (!profileOrKey) return 'maria';
+  const nm = normText(profileOrKey.name);
+  const un = normText(profileOrKey.username);
+  if (nm.includes('maria') || un.includes('maria') || profileOrKey.role === 'admin') return 'maria';
+  if (nm.includes('monique') || un.includes('monique') || profileOrKey.role === 'recepcao') return 'monique';
+  if (nm.includes('paula') || un.includes('paula') || profileOrKey.role === 'asb') return 'paula';
+  return un || nm || 'staff';
+}
+
+function getCommGoalDisplayName(userKey) {
+  if (userKey === 'maria') return 'Maria';
+  if (userKey === 'monique') return 'Monique';
+  if (userKey === 'paula') return 'Paula';
+  return userKey ? userKey.charAt(0).toUpperCase() + userKey.slice(1) : 'Usuária';
+}
+
+function formatGoalNumberForInput(num) {
+  const n = Math.round((Number(num) || 0) * 100) / 100;
+  if (!(n > 0)) return '';
+  return n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function getEffectiveSavedCommGoalInput(userKey, fallbackStorageKey) {
+  if (COMM_GOALS_REMOTE && COMM_GOALS_REMOTE.loaded && Object.prototype.hasOwnProperty.call(COMM_GOALS_REMOTE.values || {}, userKey)) {
+    const remoteNum = Number(COMM_GOALS_REMOTE.values[userKey]) || 0;
+    return remoteNum > 0 ? formatGoalNumberForInput(remoteNum) : '';
+  }
+  return safeStorageGet(fallbackStorageKey) || '';
+}
+
+function setCommGoalStatus(statusElId, msg, tone = 'muted') {
+  const el = document.getElementById(statusElId);
+  if (!el) return;
+  const toneCls = tone === 'ok'
+    ? 'text-emerald-700 font-semibold'
+    : tone === 'saving'
+      ? 'text-[var(--primary)] font-semibold'
+      : tone === 'dirty'
+        ? 'text-amber-700 font-medium'
+        : tone === 'error'
+          ? 'text-red-600 font-semibold'
+          : 'text-[var(--muted-foreground)]';
+  el.className = `text-[11px] ${toneCls}`;
+  el.textContent = msg || '';
+}
+
+async function loadTeamGitHubConfig(userKey, password) {
+  if (!userKey || !password) return false;
+  try {
+    const raw = safeStorageGet('clinica_dash_gh_team_cfg_v1_' + userKey);
+    if (!raw) return false;
+    const obj = JSON.parse(raw);
+    if (!obj || !obj.enc) return false;
+    const dec = await decryptTextAES(obj.enc, password);
+    const parsed = JSON.parse(dec);
+    if (parsed && parsed.token) {
+      GH_CONFIG = {
+        repo: normalizeGitHubRepo(parsed.repo || detectDefaultGitHubRepo()),
+        branch: (parsed.branch || 'main').trim() || 'main',
+        token: parsed.token,
+        autoPublish: true
+      };
+      return true;
+    }
+  } catch {}
+  return false;
+}
+
+async function promptTeamGitHubTokenForGoal(userKey, inputId, outputId, statusId) {
+  const tok = window.prompt('Cole o token do GitHub (Contents: Read and write) para gravar a Comissão Desejada direto no repositório deste navegador:');
+  if (!tok || !tok.trim()) return;
+  const cleanTok = tok.trim();
+  const repo = detectDefaultGitHubRepo();
+  GH_CONFIG = { repo, branch: 'main', token: cleanTok, autoPublish: true };
+  if (ACTIVE_PASSWORD) {
+    try {
+      const enc = await encryptTextAES(JSON.stringify({ repo, branch: 'main', token: cleanTok }), ACTIVE_PASSWORD);
+      safeStorageSet('clinica_dash_gh_team_cfg_v1_' + userKey, JSON.stringify({ v: 1, enc }));
+    } catch {}
+  }
+  const btnConn = document.getElementById('btn-connect-gh-staff-goal');
+  if (btnConn) btnConn.classList.add('hidden');
+  await saveCommGoalToGitHub(userKey, inputId, outputId, statusId);
+}
+
+async function loadCommGoalsRemoteConfig(reRenderIfCommissions = false) {
+  const repo = normalizeGitHubRepo(GH_CONFIG?.repo || detectDefaultGitHubRepo());
+  const branch = (GH_CONFIG?.branch || 'main').trim() || 'main';
+  const token = GH_CONFIG?.token || '';
+  const ts = Date.now();
+  let parsed = null;
+  let sha = '';
+
+  // 1) Leitura direta da API do GitHub (sem cache e sem esperar rebuild do GitHub Pages)
+  if (repo && /^[^/\s]+\/[^/\s]+$/.test(repo)) {
+    try {
+      const headers = { 'Accept': 'application/vnd.github+json' };
+      if (token) headers['Authorization'] = 'Bearer ' + token;
+      const res = await fetch(
+        `https://api.github.com/repos/${repo}/contents/${COMM_GOALS_CONFIG_PATH}?ref=${encodeURIComponent(branch)}&_t=${ts}`,
+        { headers, cache: 'no-store' }
+      );
+      if (res.ok) {
+        const j = await res.json();
+        if (j && j.content) {
+          parsed = JSON.parse(base64ToUtf8(j.content));
+          sha = j.sha || '';
+        }
+      }
+    } catch {}
+  }
+
+  // 2) Fallback: arquivo relativo servido no mesmo domínio (sem cache)
+  if (!parsed) {
+    try {
+      const res = await fetch(`./${COMM_GOALS_CONFIG_PATH}?_t=${ts}`, { cache: 'no-store' });
+      if (res.ok) parsed = await res.json();
+    } catch {}
+  }
+
+  if (!parsed || typeof parsed !== 'object') return false;
+
+  const nextValues = {};
+  for (const [k, v] of Object.entries(parsed)) {
+    if (k === 'updatedAt') continue;
+    const nk = normText(k);
+    if (!nk) continue;
+    const num = parseExcelNumeric(v);
+    nextValues[nk] = num > 0 ? num : 0;
+  }
+  if (!Object.prototype.hasOwnProperty.call(nextValues, 'maria')) nextValues.maria = 0;
+  if (!Object.prototype.hasOwnProperty.call(nextValues, 'paula')) nextValues.paula = 0;
+  if (!Object.prototype.hasOwnProperty.call(nextValues, 'monique')) nextValues.monique = 0;
+
+  const prevSnap = JSON.stringify(COMM_GOALS_REMOTE.values);
+  const nextSnap = JSON.stringify(nextValues);
+  const wasLoaded = COMM_GOALS_REMOTE.loaded;
+
+  COMM_GOALS_REMOTE = {
+    values: nextValues,
+    updatedAt: parsed.updatedAt || '',
+    sha: sha || COMM_GOALS_REMOTE.sha || '',
+    loaded: true
+  };
+
+  if (reRenderIfCommissions && state.tab === 'commissions' && (!wasLoaded || prevSnap !== nextSnap)) {
+    const activeKey = SESSION.isAdmin
+      ? 'maria'
+      : resolveCommissionGoalUserKey(getEffectiveProfile());
+    if (!COMM_GOALS_DIRTY[activeKey]) {
+      renderCommissions();
+    }
+  }
+  return true;
+}
+
+async function saveCommGoalToGitHub(userKey, inputId, outputId, statusId) {
+  const key = resolveCommissionGoalUserKey(userKey);
+  const inpEl = document.getElementById(inputId);
+  const rawVal = inpEl ? inpEl.value : '';
+  const goalNum = parsePtBrMoneyInput(rawVal);
+  const formattedVal = goalNum > 0 ? formatGoalNumberForInput(goalNum) : '';
+
+  if (inpEl) inpEl.value = formattedVal;
+
+  // Atualiza cálculo imediatamente na tela e salva fallback local
+  if (key === 'maria') {
+    safeStorageSet(ADMIN_MARIA_GOAL_CTX.storageKey, formattedVal);
+    const out = document.getElementById(outputId || 'admin-maria-goal-output');
+    if (out) {
+      out.innerHTML = buildMariaGoalOutputHtml(formattedVal, ADMIN_MARIA_GOAL_CTX.totalBase, ADMIN_MARIA_GOAL_CTX.rate, ADMIN_MARIA_GOAL_CTX.baseLabel);
+    }
+  } else {
+    safeStorageSet(STAFF_GOAL_CTX.storageKey || ('clinica_comm_goal_' + key), formattedVal);
+    const out = document.getElementById(outputId || 'staff-goal-output');
+    if (out) {
+      out.innerHTML = buildStaffGoalOutputHtml(formattedVal, STAFF_GOAL_CTX.totalBase, STAFF_GOAL_CTX.rate);
+    }
+  }
+
+  if (COMM_GOALS_SAVING) return false;
+  if (!isGitHubConfigured()) {
+    if (SESSION.isRealAdmin) {
+      setCommGoalStatus(statusId, 'Conecte o GitHub (em Publicar) para salvar no repositório.', 'error');
+      showToast('Conecte o GitHub (em Compartilhar / Publicar) para salvar a Comissão Desejada no repositório.', true);
+      if (typeof openShareModal === 'function') openShareModal(true);
+    } else {
+      setCommGoalStatus(statusId, 'Salvo neste dispositivo. Conecte o token GitHub abaixo para sincronizar entre dispositivos.', 'dirty');
+    }
+    return false;
+  }
+
+  COMM_GOALS_SAVING = true;
+  document.querySelectorAll('.comm-goal-save-btn').forEach(b => { b.disabled = true; b.classList.add('opacity-60'); });
+  setCommGoalStatus(statusId, 'Salvando e enviando ao GitHub...', 'saving');
+
+  const repo = normalizeGitHubRepo(GH_CONFIG.repo);
+  const branch = (GH_CONFIG.branch || 'main').trim() || 'main';
+  const token = GH_CONFIG.token;
+  const apiUrl = `https://api.github.com/repos/${repo}/contents/${COMM_GOALS_CONFIG_PATH}`;
+  const headers = {
+    'Authorization': 'Bearer ' + token,
+    'Accept': 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28'
+  };
+
+  try {
+    const fetchLatestGoals = async () => {
+      const r = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}&_t=${Date.now()}`, { headers, cache: 'no-store' });
+      if (r.status === 404) return { sha: undefined, values: { maria: 0, paula: 0, monique: 0 } };
+      if (r.status === 401 || r.status === 403) {
+        throw new Error('Token sem permissão Contents (Read and write).');
+      }
+      if (!r.ok) throw new Error(`Falha ao consultar GitHub (HTTP ${r.status}).`);
+      const j = await r.json();
+      const existing = { maria: 0, paula: 0, monique: 0 };
+      try {
+        const obj = JSON.parse(base64ToUtf8(j.content));
+        if (obj && typeof obj === 'object') {
+          for (const [k, v] of Object.entries(obj)) {
+            if (k === 'updatedAt') continue;
+            const nk = normText(k);
+            if (nk) existing[nk] = parseExcelNumeric(v);
+          }
+        }
+      } catch {}
+      return { sha: j.sha, values: existing };
+    };
+
+    const putGoals = async (sha, existingValues) => {
+      const mergedValues = { ...existingValues, [key]: goalNum };
+      const payload = {
+        ...mergedValues,
+        updatedAt: new Date().toISOString()
+      };
+      const jsonStr = JSON.stringify(payload, null, 2) + '\n';
+      const dispName = getCommGoalDisplayName(key);
+      const body = {
+        message: `Atualiza comissão desejada (${dispName}: ${fmtBRLWa(goalNum)})`,
+        content: utf8ToBase64(jsonStr),
+        branch
+      };
+      if (sha) body.sha = sha;
+      const res = await fetch(apiUrl, {
+        method: 'PUT',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      return { res, payload, mergedValues };
+    };
+
+    let latest = await fetchLatestGoals();
+    let { res: putRes, payload, mergedValues } = await putGoals(latest.sha, latest.values);
+
+    // Retry automático 1 vez em caso de conflito de SHA (409/422)
+    if (putRes.status === 409 || putRes.status === 422) {
+      latest = await fetchLatestGoals();
+      ({ res: putRes, payload, mergedValues } = await putGoals(latest.sha, latest.values));
+    }
+
+    if (!putRes.ok) {
+      let errMsg = `Erro ao enviar ao GitHub (HTTP ${putRes.status}).`;
+      try {
+        const ej = await putRes.json();
+        if (putRes.status === 401 || putRes.status === 403) {
+          errMsg = 'Sem permissão de escrita no repositório (Contents → Read and write).';
+        } else if (ej && ej.message) {
+          errMsg = ej.message;
+        }
+      } catch {}
+      throw new Error(errMsg);
+    }
+
+    const resJson = await putRes.json();
+    COMM_GOALS_REMOTE = {
+      values: mergedValues,
+      updatedAt: payload.updatedAt,
+      sha: resJson?.content?.sha || '',
+      loaded: true
+    };
+    COMM_GOALS_DIRTY[key] = false;
+
+    setCommGoalStatus(statusId, '✓ Salvo no GitHub', 'ok');
+    showToast(`✓ Comissão desejada de ${getCommGoalDisplayName(key)} salva no GitHub!`);
+    return true;
+  } catch (err) {
+    setCommGoalStatus(statusId, 'Erro: ' + (err.message || 'Falha ao salvar no GitHub.'), 'error');
+    showToast('Erro ao salvar no GitHub: ' + (err.message || 'Tente novamente.'), true);
+    return false;
+  } finally {
+    COMM_GOALS_SAVING = false;
+    document.querySelectorAll('.comm-goal-save-btn').forEach(b => { b.disabled = false; b.classList.remove('opacity-60'); });
+  }
+}
+
 function onStaffGoalInput(val) {
+  const key = STAFF_GOAL_CTX.userKey || 'staff';
   if (STAFF_GOAL_CTX.storageKey) {
     safeStorageSet(STAFF_GOAL_CTX.storageKey, String(val || ''));
   }
@@ -3758,9 +4070,17 @@ function onStaffGoalInput(val) {
   if (out) {
     out.innerHTML = buildStaffGoalOutputHtml(val, STAFF_GOAL_CTX.totalBase, STAFF_GOAL_CTX.rate);
   }
+  const parsed = parsePtBrMoneyInput(val);
+  const remoteVal = COMM_GOALS_REMOTE.loaded ? (Number(COMM_GOALS_REMOTE.values?.[key]) || 0) : null;
+  COMM_GOALS_DIRTY[key] = (remoteVal === null || Math.abs(parsed - remoteVal) > 0.009);
+  if (COMM_GOALS_DIRTY[key]) {
+    setCommGoalStatus('staff-goal-status', 'Alterado — clique em Salvar para gravar no GitHub', 'dirty');
+  } else {
+    setCommGoalStatus('staff-goal-status', '✓ Salvo no GitHub', 'ok');
+  }
 }
 
-let ADMIN_MARIA_GOAL_CTX = { storageKey: 'clinica_comm_goal_maria_admin', totalBase: 0, rate: 1, baseLabel: '' };
+let ADMIN_MARIA_GOAL_CTX = { userKey: 'maria', storageKey: 'clinica_comm_goal_maria_admin', totalBase: 0, rate: 1, baseLabel: '' };
 
 function buildMariaGoalOutputHtml(goalRaw, compareBase, rate, baseNote) {
   const html = buildStaffGoalOutputHtml(goalRaw, compareBase, rate);
@@ -3776,14 +4096,29 @@ function onAdminMariaGoalInput(val) {
   if (out) {
     out.innerHTML = buildMariaGoalOutputHtml(val, ADMIN_MARIA_GOAL_CTX.totalBase, ADMIN_MARIA_GOAL_CTX.rate, ADMIN_MARIA_GOAL_CTX.baseLabel);
   }
+  const parsed = parsePtBrMoneyInput(val);
+  const remoteVal = COMM_GOALS_REMOTE.loaded ? (Number(COMM_GOALS_REMOTE.values?.maria) || 0) : null;
+  COMM_GOALS_DIRTY.maria = (remoteVal === null || Math.abs(parsed - remoteVal) > 0.009);
+  if (COMM_GOALS_DIRTY.maria) {
+    setCommGoalStatus('admin-maria-goal-status', 'Alterado — clique em Salvar para gravar no GitHub', 'dirty');
+  } else {
+    setCommGoalStatus('admin-maria-goal-status', '✓ Salvo no GitHub', 'ok');
+  }
 }
 
 function renderMariaAdminSectionHtml(mariaStats, mariaGoalCompareBase, mariaGoalNote) {
   const isMonthPreset = (state.preset === 'current_month' || state.preset === 'prev_month');
   const periodWord = isMonthPreset ? 'no Mês' : 'no Período';
   const storageKey = 'clinica_comm_goal_maria_admin';
-  const savedGoal = safeStorageGet(storageKey) || '';
+  const savedGoal = getEffectiveSavedCommGoalInput('maria', storageKey);
+  const mariaStatus = COMM_GOALS_DIRTY.maria
+    ? { msg: 'Alterado — clique em Salvar para gravar no GitHub', cls: 'text-amber-700 font-medium' }
+    : (COMM_GOALS_REMOTE.loaded && (Number(COMM_GOALS_REMOTE.values?.maria) || 0) > 0
+        ? { msg: '✓ Salvo no GitHub', cls: 'text-emerald-700 font-semibold' }
+        : { msg: 'Clique em Salvar para gravar no GitHub', cls: 'text-[var(--muted-foreground)]' });
+
   ADMIN_MARIA_GOAL_CTX = {
+    userKey: 'maria',
     storageKey,
     totalBase: mariaGoalCompareBase,
     rate: mariaStats.rate,
@@ -3841,15 +4176,24 @@ function renderMariaAdminSectionHtml(mariaStats, mariaGoalCompareBase, mariaGoal
               <h3 class="kpi-title">Comissão Desejada</h3>
               <span class="badge-yellow rounded-full px-2 py-0.5 font-medium">Simulador de Meta</span>
             </div>
-            <div class="space-y-1">
+            <div class="space-y-1.5">
               <label for="admin-maria-goal-input" class="block text-[var(--muted-foreground)]">Quanto você deseja receber de comissão no mês?</label>
-              <div class="relative flex items-center">
-                <span class="absolute left-3 font-semibold text-[var(--muted-foreground)] pointer-events-none">R$</span>
-                <input id="admin-maria-goal-input" type="text" inputmode="decimal" value="${escHtml(savedGoal)}"
-                  oninput="onAdminMariaGoalInput(this.value)"
-                  placeholder="Ex: 1.000,00"
-                  class="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] pl-9 pr-3 py-2 font-semibold tabular-nums text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
+              <div class="flex items-center gap-2">
+                <div class="relative flex items-center flex-1">
+                  <span class="absolute left-3 font-semibold text-[var(--muted-foreground)] pointer-events-none">R$</span>
+                  <input id="admin-maria-goal-input" type="text" inputmode="decimal" value="${escHtml(savedGoal)}"
+                    oninput="onAdminMariaGoalInput(this.value)"
+                    onkeydown="if(event.key==='Enter'){event.preventDefault();saveCommGoalToGitHub('maria','admin-maria-goal-input','admin-maria-goal-output','admin-maria-goal-status');}"
+                    placeholder="Ex: 1.000,00"
+                    class="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] pl-9 pr-3 py-2 font-semibold tabular-nums text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
+                </div>
+                <button id="btn-save-maria-goal" type="button"
+                  onclick="saveCommGoalToGitHub('maria','admin-maria-goal-input','admin-maria-goal-output','admin-maria-goal-status')"
+                  class="comm-goal-save-btn shrink-0 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] px-3.5 py-2 font-semibold hover:opacity-90 transition cursor-pointer shadow-xs">
+                  Salvar
+                </button>
               </div>
+              <div id="admin-maria-goal-status" class="text-[11px] ${mariaStatus.cls}">${escHtml(mariaStatus.msg)}</div>
             </div>
           </div>
           <div id="admin-maria-goal-output">
@@ -4074,9 +4418,15 @@ function renderCommissions() {
   if (isStaffSimpleCommissionProfile(profile)) {
     const isMonthPreset = (state.preset === 'current_month' || state.preset === 'prev_month');
     const periodWord = isMonthPreset ? 'no Mês' : 'no Período';
-    const goalKey = 'clinica_comm_goal_' + normText(profile.username || profile.name || 'staff');
-    const savedGoal = safeStorageGet(goalKey) || '';
-    STAFF_GOAL_CTX = { storageKey: goalKey, totalBase: cSt.totalBase, rate: cSt.rate };
+    const staffKey = resolveCommissionGoalUserKey(profile);
+    const goalKey = 'clinica_comm_goal_' + staffKey;
+    const savedGoal = getEffectiveSavedCommGoalInput(staffKey, goalKey);
+    const staffStatus = COMM_GOALS_DIRTY[staffKey]
+      ? { msg: 'Alterado — clique em Salvar para gravar no GitHub', cls: 'text-amber-700 font-medium' }
+      : (COMM_GOALS_REMOTE.loaded && (Number(COMM_GOALS_REMOTE.values?.[staffKey]) || 0) > 0
+          ? { msg: '✓ Salvo no GitHub', cls: 'text-emerald-700 font-semibold' }
+          : { msg: 'Clique em Salvar para gravar no GitHub', cls: 'text-[var(--muted-foreground)]' });
+    STAFF_GOAL_CTX = { userKey: staffKey, storageKey: goalKey, totalBase: cSt.totalBase, rate: cSt.rate };
 
     container.innerHTML = `
       <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-wrap items-center justify-between gap-3">
@@ -4129,14 +4479,26 @@ function renderCommissions() {
               <h3 class="kpi-title">Comissão Desejada</h3>
               <span class="badge-yellow rounded-full px-2 py-0.5 font-medium">Simulador de Meta</span>
             </div>
-            <div class="space-y-1">
+            <div class="space-y-1.5">
               <label for="staff-goal-input" class="block text-[var(--muted-foreground)]">Quanto você deseja ganhar de comissão?</label>
-              <div class="relative flex items-center">
-                <span class="absolute left-3 font-semibold text-[var(--muted-foreground)] pointer-events-none">R$</span>
-                <input id="staff-goal-input" type="text" inputmode="decimal" value="${escHtml(savedGoal)}"
-                  oninput="onStaffGoalInput(this.value)"
-                  placeholder="Ex: 1.500,00"
-                  class="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] pl-9 pr-3 py-2 font-semibold tabular-nums text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
+              <div class="flex items-center gap-2">
+                <div class="relative flex items-center flex-1">
+                  <span class="absolute left-3 font-semibold text-[var(--muted-foreground)] pointer-events-none">R$</span>
+                  <input id="staff-goal-input" type="text" inputmode="decimal" value="${escHtml(savedGoal)}"
+                    oninput="onStaffGoalInput(this.value)"
+                    onkeydown="if(event.key==='Enter'){event.preventDefault();saveCommGoalToGitHub('${staffKey}','staff-goal-input','staff-goal-output','staff-goal-status');}"
+                    placeholder="Ex: 1.500,00"
+                    class="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] pl-9 pr-3 py-2 font-semibold tabular-nums text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
+                </div>
+                <button id="btn-save-staff-goal" type="button"
+                  onclick="saveCommGoalToGitHub('${staffKey}','staff-goal-input','staff-goal-output','staff-goal-status')"
+                  class="comm-goal-save-btn shrink-0 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] px-3.5 py-2 font-semibold hover:opacity-90 transition cursor-pointer shadow-xs">
+                  Salvar
+                </button>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-1">
+                <div id="staff-goal-status" class="text-[11px] ${staffStatus.cls}">${escHtml(staffStatus.msg)}</div>
+                ${!SESSION.isRealAdmin && !isGitHubConfigured() ? `<button id="btn-connect-gh-staff-goal" type="button" onclick="promptTeamGitHubTokenForGoal('${staffKey}','staff-goal-input','staff-goal-output','staff-goal-status')" class="text-[11px] text-[var(--link)] hover:underline cursor-pointer">Conectar GitHub</button>` : ''}
               </div>
             </div>
           </div>
@@ -9805,6 +10167,8 @@ function lockDashboard() {
   HAS_UNPUBLISHED_CHANGES = false;
   GH_CONFIG = { repo: detectDefaultGitHubRepo(), branch: 'main', token: '', autoPublish: true };
   GH_CONFIG_OPEN = false;
+  COMM_GOALS_DIRTY = { maria: false, paula: false, monique: false };
+  PROJ_WD_DIRTY = false;
   SESSION.isRealAdmin = false;
   SESSION.isAdmin = false;
   SESSION.impersonatingUser = null;
@@ -9905,6 +10269,9 @@ async function finishSessionBoot(compact, remember, savedCreds) {
   if (typeof loadProjRemoteConfig === 'function') {
     loadProjRemoteConfig(true);
   }
+  if (typeof loadCommGoalsRemoteConfig === 'function') {
+    loadCommGoalsRemoteConfig(true);
+  }
 }
 
 async function unlockSession(username, password, remember = false) {
@@ -9976,6 +10343,7 @@ async function unlockSession(username, password, remember = false) {
     SESSION.isAdmin = false;
     SESSION.impersonatingUser = null;
     SESSION.profile = userBundle.profile;
+    await loadTeamGitHubConfig(resolveCommissionGoalUserKey(userBundle.profile), password);
 
     await finishSessionBoot(userBundle.compact, remember, { u: normUser, p: password, mode: 'team' });
     return;
