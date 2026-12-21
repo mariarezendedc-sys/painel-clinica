@@ -396,6 +396,25 @@
       border-left: 2px solid var(--border);
       background: rgba(124, 58, 237, 0.05) !important;
     }
+    /* Admin Code Editor monospace textarea */
+    .ce-code-editor {
+      font-family: Consolas, "Cascadia Code", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, "Liberation Mono", monospace !important;
+      font-size: 13px !important;
+      line-height: 1.55 !important;
+      tab-size: 2;
+      -moz-tab-size: 2;
+      background: #F8FAFC;
+      color: #1E2430;
+      resize: vertical;
+      white-space: pre;
+      overflow-wrap: normal;
+      overflow-x: auto;
+    }
+    .ce-code-editor.ce-code-editor-dark {
+      background: #1B1F2A;
+      color: #E5E9F0;
+      border-color: #334155;
+    }
     @media print {
       .no-print { display: none !important; }
     }
@@ -562,6 +581,9 @@
         <button data-tab="schedule" onclick="switchTab('schedule')" class="tab-btn px-3 py-2.5 font-medium border-b-2 transition cursor-pointer flex items-center gap-1.5 border-transparent text-[var(--muted-foreground)]">
           <span>Agendamentos</span>
           <span class="rounded-full bg-[var(--background)] border border-[var(--border)] px-1.5 py-0.5 text-[var(--muted-foreground)]">Em breve</span>
+        </button>
+        <button data-tab="code_editor" onclick="switchTab('code_editor')" class="tab-btn admin-only hidden px-3 py-2.5 font-medium border-b-2 transition cursor-pointer flex items-center gap-1.5 border-transparent text-[var(--muted-foreground)]">
+          <span>Editor de Código</span>
         </button>
       </nav>
 
@@ -1262,6 +1284,100 @@
             </p>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- ==================== TAB: EDITOR DE CÓDIGO (EXCLUSIVO ADMIN) ==================== -->
+    <div id="view-code_editor" class="tab-view hidden space-y-4">
+      <!-- Header & Controls Card -->
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3.5 shadow-xs">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="kpi-title">Editor de Código — Repositório GitHub</h2>
+              <span class="badge-role-admin rounded-full px-2.5 py-0.5 font-semibold">Exclusivo Admin</span>
+              <span id="ce-repo-pill" class="rounded-full border border-[var(--border)] bg-[var(--background)] px-2.5 py-0.5 text-[var(--muted-foreground)] font-mono text-[11px]"></span>
+            </div>
+            <p class="text-[var(--muted-foreground)]">
+              Visualize, faça backup e publique alterações diretamente nos arquivos do repositório conectado usando sua integração do GitHub.
+            </p>
+          </div>
+          <div id="ce-gh-auth-wrap" class="flex flex-wrap items-center gap-2"></div>
+        </div>
+
+        <!-- File Selector + Backup + Search Row -->
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-1 border-t border-[var(--border)]/70">
+          <div class="flex flex-wrap items-center gap-2">
+            <label for="ce-file-select" class="font-semibold text-[var(--foreground)]">Arquivo:</label>
+            <select id="ce-file-select" onchange="onCodeEditorFileChange(this.value)"
+              class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-1.5 font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] cursor-pointer min-w-[210px]">
+              <option value="index.html">index.html</option>
+            </select>
+            <button id="btn-ce-reload" type="button" onclick="reloadCodeEditorFile(true)"
+              class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-1.5 font-medium text-[var(--foreground)] hover:border-[var(--primary)] transition cursor-pointer">
+              <svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"></path></svg>
+              <span>Recarregar</span>
+            </button>
+            <button id="btn-ce-backup" type="button" onclick="downloadCodeEditorBackup()"
+              class="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 font-semibold transition cursor-pointer"
+              style="background:rgba(102,205,170,0.20); border-color:rgba(102,205,170,0.65); color:#0f766e;">
+              <svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"></path></svg>
+              <span>Baixar Backup</span>
+            </button>
+          </div>
+
+          <!-- Quick Find + Theme Toggle -->
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex items-center gap-1.5">
+              <input id="ce-search-input" type="text" placeholder="Buscar no arquivo..."
+                onkeydown="if(event.key==='Enter'){event.preventDefault();findInCodeEditor();}"
+                class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] w-44 sm:w-52" />
+              <button type="button" onclick="findInCodeEditor()"
+                class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 font-medium text-[var(--foreground)] hover:border-[var(--primary)] transition cursor-pointer">
+                Localizar
+              </button>
+            </div>
+            <button id="btn-ce-theme" type="button" onclick="toggleCodeEditorTheme()"
+              class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:border-[var(--primary)] transition cursor-pointer">
+              Tema escuro
+            </button>
+          </div>
+        </div>
+
+        <!-- Commit Message + Save/Publish Row -->
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 pt-1 border-t border-[var(--border)]/70">
+          <div class="flex flex-col sm:flex-row sm:items-center gap-1.5 flex-1 min-w-0">
+            <label for="ce-commit-msg" class="font-semibold text-[var(--foreground)] shrink-0">Mensagem do Commit:</label>
+            <input id="ce-commit-msg" type="text" value="Atualização manual via painel Admin"
+              placeholder="Ex: Atualização manual via painel Admin"
+              class="w-full flex-1 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-1.5 text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
+          </div>
+          <button id="btn-ce-save" type="button" onclick="saveCodeEditorToGitHub()"
+            class="inline-flex items-center justify-center gap-1.5 shrink-0 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] px-4 py-2 font-semibold hover:opacity-90 transition cursor-pointer shadow-sm">
+            <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z"></path></svg>
+            <span id="btn-ce-save-label">Salvar e Publicar no GitHub</span>
+          </button>
+        </div>
+
+        <!-- Live Feedback / Status Bar -->
+        <div id="ce-status-bar" class="hidden rounded-lg border px-3 py-2 font-medium"></div>
+      </div>
+
+      <!-- Wide Responsive Monospace Code Editor -->
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] overflow-hidden shadow-xs">
+        <div class="px-4 py-2 border-b border-[var(--border)] bg-[var(--background)]/75 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span id="ce-active-file-label" class="font-mono font-semibold text-[var(--foreground)]">index.html</span>
+            <span id="ce-dirty-badge" class="hidden rounded-full px-2 py-0.5 text-[11px] font-semibold" style="background:rgba(249,231,159,0.65); color:#856404; border:1px solid rgba(223,196,94,0.85);">Alterações não salvas</span>
+          </div>
+          <div id="ce-editor-meta" class="text-[var(--muted-foreground)] tabular-nums text-[11px]">Aguardando carregamento...</div>
+        </div>
+        <textarea id="ce-editor-textarea"
+          spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"
+          oninput="onCodeEditorInput()"
+          onkeydown="onCodeEditorKeyDown(event)"
+          placeholder="Selecione um arquivo acima para carregar o código diretamente do repositório GitHub..."
+          class="ce-code-editor w-full min-h-[460px] lg:min-h-[600px] p-4 focus:outline-none border-0 block"></textarea>
       </div>
     </div>
   </main>
@@ -3072,7 +3188,7 @@ function onCompositionPeriodChange(val) {
 }
 
 function getAllowedTabs() {
-  if (SESSION.isAdmin) return ['overview', 'commissions', 'compare', 'dre', 'projection', 'records', 'schedule'];
+  if (SESSION.isAdmin) return ['overview', 'commissions', 'compare', 'dre', 'projection', 'records', 'schedule', 'code_editor'];
   const prof = getEffectiveProfile();
   if (isStaffSimpleCommissionProfile(prof)) return ['commissions', 'commissions_annual'];
   const t = getEffectivePerms().tabs || {};
@@ -3103,11 +3219,11 @@ function switchTab(tab) {
     b.classList.toggle('text-[var(--muted-foreground)]', !active);
   });
   const gf = document.getElementById('global-filters');
-  if (gf) gf.classList.toggle('hidden', tab === 'schedule' || tab === 'dre' || tab === 'projection' || tab === 'commissions_annual');
+  if (gf) gf.classList.toggle('hidden', tab === 'schedule' || tab === 'dre' || tab === 'projection' || tab === 'commissions_annual' || tab === 'code_editor');
   const mWrap = document.getElementById('metric-toggle-wrap');
   if (mWrap) {
     const canToggleMetric = Boolean(getEffectivePerms().metrics?.showBruto && getEffectivePerms().metrics?.showLiquido);
-    mWrap.classList.toggle('md:flex', canToggleMetric && tab !== 'dre' && tab !== 'projection' && tab !== 'schedule' && tab !== 'commissions_annual');
+    mWrap.classList.toggle('md:flex', canToggleMetric && tab !== 'dre' && tab !== 'projection' && tab !== 'schedule' && tab !== 'commissions_annual' && tab !== 'code_editor');
   }
   renderActiveTab();
   if ((tab === 'dre' || tab === 'projection') && typeof loadDreRemoteConfig === 'function') {
@@ -8654,6 +8770,552 @@ async function quickPublishFromProj() {
 }
 
 // ============================================================
+// 10D. EDITOR DE CÓDIGO — EXCLUSIVO ADMIN (API DO GITHUB)
+// ============================================================
+const CE_EDITABLE_EXT_RE = /\.(html?|css|js|mjs|cjs|json|md|txt|ya?ml|xml|svg)$/i;
+const CE_FALLBACK_FILES = [
+  'index.html',
+  'config/comissoes.json',
+  'config/dre.json',
+  'config/filtros.json',
+  'config/projecao.json'
+];
+const CE_STATE = {
+  files: [...CE_FALLBACK_FILES],
+  treeMap: {}, // path -> { sha, size }
+  activePath: 'index.html',
+  originalContent: '',
+  sha: '',
+  loaded: false,
+  loading: false,
+  saving: false,
+  dirty: false,
+  darkTheme: false,
+  lastSearchIdx: 0
+};
+
+function encodeGitHubContentPath(path) {
+  return String(path || '').split('/').map(seg => encodeURIComponent(seg)).join('/');
+}
+
+function setCodeEditorStatus(msg, tone = 'info', linkUrl = '', linkText = '') {
+  const bar = document.getElementById('ce-status-bar');
+  if (!bar) return;
+  if (!msg) {
+    bar.classList.add('hidden');
+    bar.innerHTML = '';
+    return;
+  }
+  bar.classList.remove('hidden');
+  let style = 'background:rgba(124,58,237,0.08); border-color:rgba(124,58,237,0.30); color:#6D28D9;';
+  if (tone === 'ok') {
+    style = 'background:rgba(102,205,170,0.20); border-color:rgba(102,205,170,0.65); color:#0f766e;';
+  } else if (tone === 'dirty') {
+    style = 'background:rgba(249,231,159,0.55); border-color:rgba(223,196,94,0.85); color:#856404;';
+  } else if (tone === 'error') {
+    style = 'background:rgba(220,38,38,0.10); border-color:rgba(220,38,38,0.35); color:#B91C1C;';
+  } else if (tone === 'loading') {
+    style = 'background:rgba(14,165,233,0.10); border-color:rgba(14,165,233,0.35); color:#0369A1;';
+  }
+  bar.setAttribute('style', style);
+  const linkHtml = linkUrl
+    ? ` <a href="${escHtml(linkUrl)}" target="_blank" rel="noopener noreferrer" class="underline font-semibold ml-1">${escHtml(linkText || 'Ver commit no GitHub')}</a>`
+    : '';
+  bar.innerHTML = `<span>${escHtml(msg)}</span>${linkHtml}`;
+}
+
+function updateCodeEditorAuthBanner() {
+  const repoPill = document.getElementById('ce-repo-pill');
+  const authWrap = document.getElementById('ce-gh-auth-wrap');
+  const repo = normalizeGitHubRepo(GH_CONFIG?.repo || detectDefaultGitHubRepo());
+  const branch = (GH_CONFIG?.branch || 'main').trim() || 'main';
+  if (repoPill) repoPill.textContent = `${repo} • ${branch}`;
+  if (!authWrap) return;
+  if (isGitHubConfigured()) {
+    authWrap.innerHTML = `
+      <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold" style="background:rgba(102,205,170,0.22); color:#0f766e; border:1px solid rgba(102,205,170,0.65);">
+        <span>✓ GitHub conectado</span>
+      </span>
+      <button type="button" onclick="openShareModal(true)" class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1 font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:border-[var(--primary)] cursor-pointer">
+        Configurar Token
+      </button>
+    `;
+  } else {
+    authWrap.innerHTML = `
+      <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold" style="background:rgba(249,231,159,0.60); color:#856404; border:1px solid rgba(223,196,94,0.85);">
+        <span>Token GitHub necessário para publicar</span>
+      </span>
+      <button type="button" onclick="openShareModal(true)" class="rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] px-3 py-1 font-semibold hover:opacity-90 cursor-pointer">
+        Conectar GitHub
+      </button>
+    `;
+  }
+}
+
+function updateCodeEditorMeta() {
+  const ta = document.getElementById('ce-editor-textarea');
+  const metaEl = document.getElementById('ce-editor-meta');
+  const lblEl = document.getElementById('ce-active-file-label');
+  const dirtyEl = document.getElementById('ce-dirty-badge');
+  if (lblEl) lblEl.textContent = CE_STATE.activePath || 'index.html';
+  if (dirtyEl) dirtyEl.classList.toggle('hidden', !CE_STATE.dirty);
+  if (!ta || !metaEl) return;
+  const val = ta.value || '';
+  const lines = val ? val.split('\n').length : 0;
+  const kb = (new TextEncoder().encode(val).length / 1024).toFixed(1);
+  const shaShort = CE_STATE.sha ? ` • SHA ${CE_STATE.sha.slice(0, 7)}` : '';
+  metaEl.textContent = `${lines.toLocaleString('pt-BR')} linhas • ${val.length.toLocaleString('pt-BR')} caracteres • ${kb} KB${shaShort}`;
+}
+
+function sortCodeEditorFiles(list) {
+  const rank = (p) => {
+    if (p === 'index.html') return 0;
+    if (/\.html?$/i.test(p)) return 1;
+    if (/\.(css|js|mjs)$/i.test(p)) return 2;
+    if (p.startsWith('config/') && /\.json$/i.test(p)) return 3;
+    if (/\.json$/i.test(p)) return 4;
+    return 5;
+  };
+  return Array.from(new Set(list)).sort((a, b) => {
+    const ra = rank(a), rb = rank(b);
+    if (ra !== rb) return ra - rb;
+    return a.localeCompare(b, 'pt-BR');
+  });
+}
+
+function populateCodeEditorSelect() {
+  const sel = document.getElementById('ce-file-select');
+  if (!sel) return;
+  const files = CE_STATE.files.length ? CE_STATE.files : [...CE_FALLBACK_FILES];
+  if (!files.includes(CE_STATE.activePath)) CE_STATE.activePath = files[0];
+  sel.innerHTML = files.map(p => {
+    const info = CE_STATE.treeMap[p];
+    const sz = info && info.size ? ` (${(info.size / 1024).toFixed(info.size > 102400 ? 0 : 1)} KB)` : '';
+    const selected = p === CE_STATE.activePath ? 'selected' : '';
+    return `<option value="${escHtml(p)}" ${selected}>${escHtml(p + sz)}</option>`;
+  }).join('');
+}
+
+async function loadCodeEditorRepoFiles() {
+  if (!SESSION.isAdmin) return false;
+  const repo = normalizeGitHubRepo(GH_CONFIG?.repo || detectDefaultGitHubRepo());
+  const branch = (GH_CONFIG?.branch || 'main').trim() || 'main';
+  const token = GH_CONFIG?.token || '';
+  const headers = { 'Accept': 'application/vnd.github+json' };
+  if (token) headers['Authorization'] = 'Bearer ' + token;
+
+  try {
+    const res = await fetch(
+      `https://api.github.com/repos/${repo}/git/trees/${encodeURIComponent(branch)}?recursive=1&_t=${Date.now()}`,
+      { headers, cache: 'no-store' }
+    );
+    if (res.ok) {
+      const data = await res.json();
+      if (data && Array.isArray(data.tree)) {
+        const nextMap = {};
+        const editable = [];
+        for (const item of data.tree) {
+          if (item && item.type === 'blob' && item.path && CE_EDITABLE_EXT_RE.test(item.path)) {
+            nextMap[item.path] = { sha: item.sha || '', size: Number(item.size) || 0 };
+            editable.push(item.path);
+          }
+        }
+        if (editable.length) {
+          CE_STATE.treeMap = nextMap;
+          CE_STATE.files = sortCodeEditorFiles(editable);
+          populateCodeEditorSelect();
+          return true;
+        }
+      }
+    }
+  } catch {}
+  CE_STATE.files = sortCodeEditorFiles(CE_FALLBACK_FILES);
+  populateCodeEditorSelect();
+  return false;
+}
+
+async function fetchGitHubFileContentForEditor(path) {
+  const repo = normalizeGitHubRepo(GH_CONFIG?.repo || detectDefaultGitHubRepo());
+  const branch = (GH_CONFIG?.branch || 'main').trim() || 'main';
+  const token = GH_CONFIG?.token || '';
+  const headers = { 'Accept': 'application/vnd.github+json' };
+  if (token) headers['Authorization'] = 'Bearer ' + token;
+  const encPath = encodeGitHubContentPath(path);
+  const ts = Date.now();
+  const treeInfo = CE_STATE.treeMap[path];
+
+  const fetchBlobBySha = async (sha) => {
+    const br = await fetch(`https://api.github.com/repos/${repo}/git/blobs/${encodeURIComponent(sha)}?_t=${Date.now()}`, { headers, cache: 'no-store' });
+    if (!br.ok) throw new Error(`Falha ao baixar blob do arquivo (HTTP ${br.status}).`);
+    const bj = await br.json();
+    if (!bj || typeof bj.content !== 'string') throw new Error('Conteúdo do blob vazio ou inválido.');
+    return { content: base64ToUtf8(bj.content), sha: bj.sha || sha };
+  };
+
+  // Arquivos acima de 950 KB (ex: index.html com cofres criptografados): usa Git Blobs API diretamente
+  if (treeInfo && treeInfo.size > 950000 && treeInfo.sha) {
+    try {
+      return await fetchBlobBySha(treeInfo.sha);
+    } catch {}
+  }
+
+  // API Contents padrão (arquivos até 1 MB)
+  try {
+    const res = await fetch(
+      `https://api.github.com/repos/${repo}/contents/${encPath}?ref=${encodeURIComponent(branch)}&_t=${ts}`,
+      { headers, cache: 'no-store' }
+    );
+    if (res.ok) {
+      const j = await res.json();
+      if (j && j.content) {
+        return { content: base64ToUtf8(j.content), sha: j.sha || '' };
+      }
+      if (j && j.sha) {
+        return await fetchBlobBySha(j.sha);
+      }
+    } else if (res.status === 403 && treeInfo && treeInfo.sha) {
+      // Fallback para blobs > 1 MB quando API Contents retorna 403 too_large
+      return await fetchBlobBySha(treeInfo.sha);
+    } else if (res.status === 401) {
+      throw new Error('Token do GitHub inválido ou expirado. Reconecte o token em "Configurar Token".');
+    } else if (res.status === 404) {
+      throw new Error(`Arquivo "${path}" não encontrado na branch ${branch}.`);
+    }
+  } catch (apiErr) {
+    // Se falhar apenas por limite de API anônima, tenta fallback relativo no mesmo domínio
+    if (String(apiErr.message || '').includes('Token')) throw apiErr;
+  }
+
+  // Fallback relativo (mesmo domínio, sem cache)
+  const rel = await fetch(`./${path}?_t=${ts}`, { cache: 'no-store' });
+  if (rel.ok) {
+    const txt = await rel.text();
+    return { content: txt, sha: treeInfo?.sha || '' };
+  }
+  throw new Error(`Não foi possível carregar "${path}" do repositório GitHub.`);
+}
+
+async function loadCodeEditorFile(path, forceReload = false) {
+  if (!SESSION.isAdmin) return false;
+  if (CE_STATE.loading) return false;
+  const targetPath = path || CE_STATE.activePath || 'index.html';
+  if (!forceReload && CE_STATE.loaded && CE_STATE.activePath === targetPath && !CE_STATE.dirty) {
+    return true;
+  }
+
+  CE_STATE.loading = true;
+  CE_STATE.activePath = targetPath;
+  const sel = document.getElementById('ce-file-select');
+  if (sel) sel.value = targetPath;
+  const ta = document.getElementById('ce-editor-textarea');
+  const reloadBtn = document.getElementById('btn-ce-reload');
+  if (reloadBtn) reloadBtn.disabled = true;
+  setCodeEditorStatus(`Carregando arquivo "${targetPath}" do GitHub...`, 'loading');
+
+  try {
+    const { content, sha } = await fetchGitHubFileContentForEditor(targetPath);
+    CE_STATE.originalContent = content;
+    CE_STATE.sha = sha || '';
+    CE_STATE.loaded = true;
+    CE_STATE.dirty = false;
+    CE_STATE.lastSearchIdx = 0;
+    if (ta) ta.value = content;
+    updateCodeEditorMeta();
+    const lines = content ? content.split('\n').length : 0;
+    setCodeEditorStatus(`Arquivo "${targetPath}" carregado (${lines.toLocaleString('pt-BR')} linhas).`, 'info');
+    return true;
+  } catch (err) {
+    setCodeEditorStatus(`Erro ao carregar "${targetPath}": ${err.message || 'Falha de conexão.'}`, 'error');
+    return false;
+  } finally {
+    CE_STATE.loading = false;
+    if (reloadBtn) reloadBtn.disabled = false;
+  }
+}
+
+async function reloadCodeEditorFile(refreshTree = false) {
+  if (!SESSION.isAdmin) return;
+  if (CE_STATE.dirty) {
+    const ok = confirm('Existem alterações não salvas no editor. Deseja descartá-las e recarregar a versão atual do GitHub?');
+    if (!ok) return;
+  }
+  if (refreshTree) await loadCodeEditorRepoFiles();
+  await loadCodeEditorFile(CE_STATE.activePath, true);
+}
+
+async function onCodeEditorFileChange(newPath) {
+  if (!SESSION.isAdmin) return;
+  if (CE_STATE.dirty && newPath !== CE_STATE.activePath) {
+    const ok = confirm(`Você tem alterações não salvas em "${CE_STATE.activePath}". Deseja descartar e abrir "${newPath}"?`);
+    if (!ok) {
+      const sel = document.getElementById('ce-file-select');
+      if (sel) sel.value = CE_STATE.activePath;
+      return;
+    }
+  }
+  await loadCodeEditorFile(newPath, true);
+}
+
+function onCodeEditorInput() {
+  const ta = document.getElementById('ce-editor-textarea');
+  if (!ta) return;
+  CE_STATE.dirty = (ta.value !== CE_STATE.originalContent);
+  updateCodeEditorMeta();
+  if (CE_STATE.dirty) {
+    setCodeEditorStatus('Alterações não salvas — você pode baixar um backup antes de publicar no GitHub.', 'dirty');
+  } else {
+    setCodeEditorStatus(`Nenhuma alteração pendente em "${CE_STATE.activePath}".`, 'info');
+  }
+}
+
+function onCodeEditorKeyDown(ev) {
+  if (ev.key === 'Tab') {
+    ev.preventDefault();
+    const ta = ev.target;
+    const start = ta.selectionStart;
+    const end = ta.selectionEnd;
+    ta.value = ta.value.slice(0, start) + '  ' + ta.value.slice(end);
+    ta.selectionStart = ta.selectionEnd = start + 2;
+    onCodeEditorInput();
+  }
+}
+
+function findInCodeEditor() {
+  const inp = document.getElementById('ce-search-input');
+  const ta = document.getElementById('ce-editor-textarea');
+  if (!inp || !ta) return;
+  const term = inp.value;
+  if (!term) return;
+  const textLower = ta.value.toLowerCase();
+  const termLower = term.toLowerCase();
+  let idx = textLower.indexOf(termLower, CE_STATE.lastSearchIdx);
+  if (idx < 0 && CE_STATE.lastSearchIdx > 0) {
+    idx = textLower.indexOf(termLower, 0);
+  }
+  if (idx < 0) {
+    showToast(`Trecho "${term}" não encontrado em ${CE_STATE.activePath}.`, true);
+    return;
+  }
+  ta.focus();
+  ta.setSelectionRange(idx, idx + term.length);
+  const beforeLines = ta.value.slice(0, idx).split('\n').length;
+  ta.scrollTop = Math.max(0, (beforeLines - 6) * 20);
+  CE_STATE.lastSearchIdx = idx + term.length;
+}
+
+function toggleCodeEditorTheme() {
+  CE_STATE.darkTheme = !CE_STATE.darkTheme;
+  const ta = document.getElementById('ce-editor-textarea');
+  const btn = document.getElementById('btn-ce-theme');
+  if (ta) ta.classList.toggle('ce-code-editor-dark', CE_STATE.darkTheme);
+  if (btn) btn.textContent = CE_STATE.darkTheme ? 'Tema claro' : 'Tema escuro';
+}
+
+function downloadCodeEditorBackup() {
+  if (!SESSION.isAdmin) return;
+  const ta = document.getElementById('ce-editor-textarea');
+  const content = CE_STATE.originalContent || (ta ? ta.value : '');
+  if (!content) {
+    showToast('Carregue um arquivo primeiro antes de baixar o backup.', true);
+    return;
+  }
+  const path = CE_STATE.activePath || 'arquivo.txt';
+  const baseName = path.split('/').pop() || 'arquivo.txt';
+  const dotIdx = baseName.lastIndexOf('.');
+  const now = new Date();
+  const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}-${String(now.getMinutes()).padStart(2, '0')}`;
+  const backupName = dotIdx > 0
+    ? `backup_${baseName.slice(0, dotIdx)}_${stamp}${baseName.slice(dotIdx)}`
+    : `backup_${baseName}_${stamp}`;
+  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = backupName;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  showToast(`✓ Backup "${backupName}" baixado com sucesso!`);
+}
+
+async function saveCodeEditorToGitHub() {
+  if (!SESSION.isAdmin) {
+    showToast('Acesso restrito: somente o Administrador pode publicar código.', true);
+    return false;
+  }
+  if (CE_STATE.saving) return false;
+  if (!isGitHubConfigured()) {
+    setCodeEditorStatus('Conecte seu token do GitHub antes de salvar e publicar alterações.', 'error');
+    showToast('Conecte seu token do GitHub (Contents: Read and write) para publicar.', true);
+    if (typeof openShareModal === 'function') openShareModal(true);
+    return false;
+  }
+
+  const ta = document.getElementById('ce-editor-textarea');
+  const msgInp = document.getElementById('ce-commit-msg');
+  const path = CE_STATE.activePath || 'index.html';
+  const newContent = ta ? ta.value : '';
+  if (!newContent) {
+    setCodeEditorStatus('O arquivo está vazio. Publicação bloqueada por segurança.', 'error');
+    return false;
+  }
+
+  // Validação automática de JSON para evitar quebrar arquivos de configuração
+  if (/\.json$/i.test(path)) {
+    try {
+      JSON.parse(newContent);
+    } catch (jsonErr) {
+      setCodeEditorStatus(`JSON inválido em "${path}": ${jsonErr.message}. Corrija antes de salvar.`, 'error');
+      showToast('JSON inválido! Corrija a sintaxe antes de publicar.', true);
+      return false;
+    }
+  }
+
+  // Bloqueio de segurança contra vazamento acidental do token no código público
+  const token = GH_CONFIG.token;
+  if (token && newContent.includes(token)) {
+    setCodeEditorStatus('Bloqueio de segurança: seu token do GitHub foi detectado no conteúdo do arquivo. Publicação cancelada.', 'error');
+    showToast('Bloqueio de segurança: remova o token do conteúdo antes de salvar.', true);
+    return false;
+  }
+
+  const repo = normalizeGitHubRepo(GH_CONFIG.repo);
+  const branch = (GH_CONFIG.branch || 'main').trim() || 'main';
+  const commitMsg = (msgInp && msgInp.value.trim()) ? msgInp.value.trim() : 'Atualização manual via painel Admin';
+
+  const confirmed = confirm(
+    `Confirmar publicação no GitHub?\n\nArquivo: ${path}\nRepositório: ${repo} (${branch})\nMensagem: ${commitMsg}\n\nDica: caso ainda não tenha feito, você pode clicar em "Cancelar" e usar "Baixar Backup" antes.`
+  );
+  if (!confirmed) return false;
+
+  CE_STATE.saving = true;
+  const saveBtn = document.getElementById('btn-ce-save');
+  const saveLbl = document.getElementById('btn-ce-save-label');
+  if (saveBtn) { saveBtn.disabled = true; saveBtn.classList.add('opacity-60'); }
+  if (saveLbl) saveLbl.textContent = 'Publicando...';
+  setCodeEditorStatus(`Publicando "${path}" no GitHub...`, 'loading');
+
+  const encPath = encodeGitHubContentPath(path);
+  const apiUrl = `https://api.github.com/repos/${repo}/contents/${encPath}`;
+  const headers = {
+    'Authorization': 'Bearer ' + token,
+    'Accept': 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28'
+  };
+
+  try {
+    const fetchLatestSha = async () => {
+      const r = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}&_t=${Date.now()}`, { headers, cache: 'no-store' });
+      if (r.status === 404) return undefined;
+      if (r.status === 401) throw new Error('Token do GitHub inválido ou expirado.');
+      if (r.ok) {
+        const j = await r.json();
+        return j.sha;
+      }
+      // Fallback para arquivos > 1 MB (ex: index.html) usando Git Trees API
+      if (r.status === 403) {
+        const tr = await fetch(`https://api.github.com/repos/${repo}/git/trees/${encodeURIComponent(branch)}?recursive=1&_t=${Date.now()}`, { headers, cache: 'no-store' });
+        if (tr.ok) {
+          const td = await tr.json();
+          const hit = (td.tree || []).find(it => it.path === path && it.type === 'blob');
+          if (hit && hit.sha) return hit.sha;
+        }
+        throw new Error('Sem permissão de escrita no repositório (verifique Contents → Read and write).');
+      }
+      throw new Error(`Falha ao consultar versão atual no GitHub (HTTP ${r.status}).`);
+    };
+
+    const contentB64 = utf8ToBase64(newContent);
+    const putFile = async (sha) => {
+      const body = { message: commitMsg, content: contentB64, branch };
+      if (sha) body.sha = sha;
+      return fetch(apiUrl, {
+        method: 'PUT',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+    };
+
+    let sha = await fetchLatestSha();
+    let putRes = await putFile(sha);
+    if (putRes.status === 409 || putRes.status === 422) {
+      sha = await fetchLatestSha();
+      putRes = await putFile(sha);
+    }
+
+    if (!putRes.ok) {
+      let errMsg = `Erro ao publicar no GitHub (HTTP ${putRes.status}).`;
+      try {
+        const ej = await putRes.json();
+        if (putRes.status === 401 || putRes.status === 403) {
+          errMsg = 'Sem permissão de escrita no repositório (verifique Contents → Read and write no token).';
+        } else if (ej && ej.message) {
+          errMsg = ej.message;
+        }
+      } catch {}
+      throw new Error(errMsg);
+    }
+
+    const resJson = await putRes.json();
+    const newSha = resJson?.content?.sha || '';
+    const commitUrl = resJson?.commit?.html_url || '';
+    CE_STATE.originalContent = newContent;
+    CE_STATE.sha = newSha;
+    CE_STATE.dirty = false;
+    if (CE_STATE.treeMap[path]) {
+      CE_STATE.treeMap[path].sha = newSha;
+      CE_STATE.treeMap[path].size = new TextEncoder().encode(newContent).length;
+    }
+    updateCodeEditorMeta();
+    setCodeEditorStatus(
+      'Salvo com sucesso! O site atualizará em alguns instantes.',
+      'ok',
+      commitUrl,
+      'Ver commit no GitHub'
+    );
+    showToast(`✓ "${path}" publicado no GitHub com sucesso!`);
+    return true;
+  } catch (err) {
+    setCodeEditorStatus(`Erro ao publicar "${path}": ${err.message || 'Falha ao comunicar com o GitHub.'}`, 'error');
+    showToast('Erro ao publicar no GitHub: ' + (err.message || 'Tente novamente.'), true, 7000);
+    return false;
+  } finally {
+    CE_STATE.saving = false;
+    if (saveBtn) { saveBtn.disabled = false; saveBtn.classList.remove('opacity-60'); }
+    if (saveLbl) saveLbl.textContent = 'Salvar e Publicar no GitHub';
+  }
+}
+
+async function renderCodeEditor() {
+  if (!SESSION.isAdmin) {
+    resetCodeEditorState();
+    return;
+  }
+  updateCodeEditorAuthBanner();
+  populateCodeEditorSelect();
+  if (!CE_STATE.loaded && !CE_STATE.loading) {
+    await loadCodeEditorRepoFiles();
+    await loadCodeEditorFile(CE_STATE.activePath || 'index.html', false);
+  } else {
+    updateCodeEditorMeta();
+  }
+}
+
+function resetCodeEditorState() {
+  CE_STATE.treeMap = {};
+  CE_STATE.files = [...CE_FALLBACK_FILES];
+  CE_STATE.activePath = 'index.html';
+  CE_STATE.originalContent = '';
+  CE_STATE.sha = '';
+  CE_STATE.loaded = false;
+  CE_STATE.loading = false;
+  CE_STATE.saving = false;
+  CE_STATE.dirty = false;
+  CE_STATE.lastSearchIdx = 0;
+  const ta = document.getElementById('ce-editor-textarea');
+  if (ta) ta.value = '';
+  setCodeEditorStatus('');
+}
+
+// ============================================================
 // 11. PURE-JS .XLSX PARSER (ZIP + XML + CELL FILL COLORS!)
 // ============================================================
 async function readZipEntries(arrayBuffer) {
@@ -9877,7 +10539,8 @@ function buildStandaloneHtmlString(authVaultStr) {
     'users-list-container', 'ue-dentists-list', 'ue-closedby-list', 'ue-live-preview',
     'ms-dentist', 'ms-payment', 'ms-origin', 'ms-closedBy', 'active-chips', 'upload-status',
     'impersonation-text', 'header-user-badge', 'gh-publish-feedback', 'gh-config-feedback',
-    'banner-publish-status', 'users-publish-status', 'toast-notification', 'upload-gh-repo-label', 'filter-default-status'
+    'banner-publish-status', 'users-publish-status', 'toast-notification', 'upload-gh-repo-label', 'filter-default-status',
+    'ce-status-bar', 'ce-gh-auth-wrap', 'ce-editor-meta'
   ];
   wipeIds.forEach(id => {
     const el = clone.querySelector('#' + id);
@@ -9894,14 +10557,17 @@ function buildStandaloneHtmlString(authVaultStr) {
   resetText('btn-gh-publish-label', 'Publicar agora no GitHub');
   resetText('btn-banner-publish', 'Publicar agora no GitHub');
   resetText('btn-users-publish-label', 'Publicar agora no GitHub');
-  resetText('btn-dre-publish-label', 'Publicar no GitHub');
+  resetText('btn-dre-publish-label', 'Salvar DRE no GitHub');
   resetText('btn-proj-publish-label', 'Publicar no GitHub');
+  resetText('btn-ce-save-label', 'Salvar e Publicar no GitHub');
   resetText('btn-gh-save', 'Conectar e Salvar');
   resetText('btn-export-label', 'Baixar index.html (Criptografado)');
   resetText('gh-status-pill', 'Não configurado');
 
   const wa = clone.querySelector('#wa-summary-text');
   if (wa) { wa.textContent = ''; wa.value = ''; }
+  const ceTa = clone.querySelector('#ce-editor-textarea');
+  if (ceTa) { ceTa.textContent = ''; ceTa.value = ''; }
   resetText('wa-summary-meta-hint', '');
   clone.querySelectorAll('input').forEach(inp => {
     if (inp.type === 'checkbox' || inp.type === 'radio') return;
@@ -10754,6 +11420,9 @@ function updateGitHubUI() {
     if (projBtn) projBtn.disabled = false;
     if (projLbl) projLbl.textContent = connected ? 'Publicar no GitHub' : 'Conectar e Publicar no GitHub';
   }
+  if (typeof updateCodeEditorAuthBanner === 'function') {
+    updateCodeEditorAuthBanner();
+  }
 }
 
 async function saveAndVerifyGitHubConfig() {
@@ -11195,6 +11864,7 @@ function renderActiveTab() {
   else if (state.tab === 'dre') renderDre();
   else if (state.tab === 'projection') renderProjection();
   else if (state.tab === 'records') renderRecords();
+  else if (state.tab === 'code_editor') renderCodeEditor();
 }
 
 function renderAll() {
@@ -11273,6 +11943,7 @@ function lockDashboard() {
   PROJ_WD_DIRTY = false;
   FILTERS_USER_TOUCHED = false;
   FILTERS_STATUS_OVERRIDE = null;
+  if (typeof resetCodeEditorState === 'function') resetCodeEditorState();
   SESSION.isRealAdmin = false;
   SESSION.isAdmin = false;
   SESSION.impersonatingUser = null;
